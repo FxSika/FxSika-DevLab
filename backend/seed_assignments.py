@@ -936,3 +936,184 @@ Required IDs: """ + HOOKS + " `#minutes-input #apply-minutes #config-error`",
     design={"palette": ["#0b1023", "#141b3a", "#ff5d73", "#ffd166"], "fonts": "your choice", "components": "Clock, two teams, config row, history", "interactions": "Keyboard-first; focus visible"},
 )
 SEED += [scoreboard3, scoreboard4]
+
+# ---------------- v2: shot clock, timeouts (L4) + statistics, export (L5) ----------------
+SBX_JS = """const STORAGE_KEY = "fx-scoreboard"
+const SHOT = 24
+const $ = (id) => document.getElementById(id)
+const TEAMS = ["home", "guest"]
+const defaults = () => ({
+    home: 0, guest: 0, homeFouls: 0, guestFouls: 0, homeTimeouts: 3, guestTimeouts: 3,
+    possession: "HOME", seconds: 600, quarterSeconds: 600, shot: SHOT, history: [],
+    stats: { home: { 1: 0, 2: 0, 3: 0 }, guest: { 1: 0, 2: 0, 3: 0 } },
+})
+const state = { ...defaults(), ...JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}") }
+let timer = null
+
+function pad(n) { return String(n).padStart(2, "0") }
+function formatClock(s) { return pad(Math.floor(s / 60)) + ":" + pad(s % 60) }
+function label(e) { return e.points ? e.team.toUpperCase() + " +" + e.points : e.label }
+
+function render() {
+    for (const team of TEAMS) {
+        $(team + "-score").textContent = state[team]
+        $(team + "-fouls").textContent = state[team + "Fouls"]
+        $(team + "-timeouts").textContent = state[team + "Timeouts"]
+        const statsEl = $(team + "-stats")
+        if (statsEl) statsEl.textContent = [1, 2, 3].map((p) => p + "PT " + state.stats[team][p]).join(" · ")
+    }
+    $("possession-el").textContent = state.possession
+    $("clock-el").textContent = formatClock(state.seconds)
+    $("shot-el").textContent = state.shot
+    const list = $("history-el")
+    list.textContent = ""
+    for (const e of [...state.history].reverse()) {
+        const li = document.createElement("li")
+        li.textContent = label(e)
+        list.append(li)
+    }
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
+}
+
+function score(team, points) {
+    state[team] += points
+    state.stats[team][points] += 1
+    state.history.push({ team, points })
+    render()
+}
+function foul(team) { state[team + "Fouls"] += 1; render() }
+function undo() {
+    const last = state.history.pop()
+    if (last && last.points) {
+        state[last.team] -= last.points
+        state.stats[last.team][last.points] -= 1
+    }
+    render()
+}
+function togglePossession() {
+    state.possession = state.possession === "HOME" ? "GUEST" : "HOME"
+    state.shot = SHOT
+    render()
+}
+function resetShot() { state.shot = SHOT; render() }
+function pause() { clearInterval(timer); timer = null }
+function timeout(team) {
+    if (state[team + "Timeouts"] === 0) return
+    state[team + "Timeouts"] -= 1
+    pause()
+    state.history.push({ label: team.toUpperCase() + " TIMEOUT" })
+    render()
+}
+function tick() {
+    if (state.seconds === 0) return pause()
+    state.seconds -= 1
+    state.shot -= 1
+    if (state.shot <= 0) {
+        state.history.push({ label: state.possession + " SHOT CLOCK VIOLATION" })
+        state.possession = state.possession === "HOME" ? "GUEST" : "HOME"
+        state.shot = SHOT
+    }
+    render()
+}
+function start() { if (!timer) timer = setInterval(tick, 1000) }
+function newGame() {
+    pause()
+    const quarter = state.quarterSeconds
+    Object.assign(state, defaults(), { seconds: quarter, quarterSeconds: quarter })
+    render()
+}
+
+for (const team of TEAMS) {
+    for (const p of [1, 2, 3]) $(team + "-" + p).addEventListener("click", () => score(team, p))
+    $(team + "-foul").addEventListener("click", () => foul(team))
+    $(team + "-timeout").addEventListener("click", () => timeout(team))
+}
+$("undo-btn").addEventListener("click", undo)
+$("possession-btn").addEventListener("click", togglePossession)
+$("shot-reset-btn").addEventListener("click", resetShot)
+$("start-btn").addEventListener("click", start)
+$("pause-btn").addEventListener("click", pause)
+$("new-game").addEventListener("click", newGame)
+"""
+SBX_PRO_JS = """
+function exportGame() {
+    const data = JSON.stringify({
+        exportedAt: new Date().toISOString(), home: state.home, guest: state.guest,
+        fouls: { home: state.homeFouls, guest: state.guestFouls },
+        timeouts: { home: state.homeTimeouts, guest: state.guestTimeouts },
+        stats: state.stats, history: state.history.map(label),
+    }, null, 2)
+    $("export-el").textContent = data
+    const link = document.createElement("a")
+    link.href = URL.createObjectURL(new Blob([data], { type: "application/json" }))
+    link.download = "courtside-game.json"
+    link.click()
+}
+$("export-btn").addEventListener("click", exportGame)
+
+const KEYS = { q: () => score("home", 1), w: () => score("home", 2), e: () => score("home", 3),
+    i: () => score("guest", 1), o: () => score("guest", 2), p: () => score("guest", 3),
+    a: () => foul("home"), l: () => foul("guest"), x: togglePossession, u: undo, r: resetShot }
+document.addEventListener("keydown", (event) => {
+    if (event.target.tagName === "INPUT") return
+    const key = event.key.toLowerCase()
+    if (KEYS[key]) KEYS[key]()
+    else if (key === " ") { event.preventDefault(); timer ? pause() : start() }
+})
+$("apply-minutes").addEventListener("click", () => {
+    const minutes = Number($("minutes-input").value)
+    if (!Number.isInteger(minutes) || minutes < 1 || minutes > 20) {
+        $("config-error").textContent = "Enter whole minutes between 1 and 20"
+        return
+    }
+    $("config-error").textContent = ""
+    pause()
+    state.seconds = minutes * 60
+    state.quarterSeconds = minutes * 60
+    render()
+})
+"""
+_shot = """            <p class="poss">Shot clock <strong id="shot-el" aria-live="off">24</strong> <button id="shot-reset-btn" aria-label="Reset shot clock">24</button></p>
+            <p class="poss">Possession:"""
+SBX_BODY = SB3_BODY.replace('            <p class="poss">Possession:', _shot)
+for _t in ("home", "guest"):
+    SBX_BODY = SBX_BODY.replace(f'<p class="fouls">Fouls <span id="{_t}-fouls">0</span> <button id="{_t}-foul" aria-label="{_t.title()} foul">+ foul</button></p>',
+        f'<p class="fouls">Fouls <span id="{_t}-fouls">0</span> <button id="{_t}-foul" aria-label="{_t.title()} foul">+ foul</button></p>\n                <p class="fouls">Timeouts <span id="{_t}-timeouts">3</span> <button id="{_t}-timeout" aria-label="{_t.title()} timeout">TIMEOUT</button></p>')
+SBX_PRO_BODY = SBX_BODY
+for _t in ("home", "guest"):
+    SBX_PRO_BODY = SBX_PRO_BODY.replace(f'<p id="{_t}-score" class="score">0</p>', f'<p id="{_t}-score" class="score" aria-live="polite">0</p>\n                <p id="{_t}-stats" class="fouls">1PT 0 · 2PT 0 · 3PT 0</p>')
+SBX_PRO_BODY = SBX_PRO_BODY.replace('<button id="new-game">NEW GAME</button></div>', '<button id="new-game">NEW GAME</button><button id="export-btn">EXPORT</button></div>') \
+    .replace('<ul id="history-el" aria-live="polite"></ul>', '<ul id="history-el" aria-live="polite"></ul>\n            <pre id="export-el" class="export"></pre>') \
+    .replace("        <section class=\"log\">", """        <section class="config">
+            <label for="minutes-input">Quarter length (minutes)</label>
+            <input id="minutes-input" type="number" min="1" max="20" value="10">
+            <button id="apply-minutes">APPLY</button>
+            <p id="config-error" role="alert"></p>
+        </section>
+        <section class="log">""", 1)
+SBX_CSS = SB3_CSS + ".export { max-height: 160px; overflow: auto; color: #8b95c9; font-size: 12px; white-space: pre-wrap; }\n.export:empty { display: none; }\n"
+HOOKS2 = HOOKS[:-1] + " #shot-el #shot-reset-btn #home-timeout #guest-timeout #home-timeouts #guest-timeouts`"
+EXTRA_L4 = [
+    T("t11", "Shot clock counts down with the game clock", "r6", [{"op": "text", "sel": "#shot-el", "equals": "24"}, click("#start-btn"), {"op": "wait", "ms": 1150}, {"op": "text", "sel": "#shot-el", "equals": "23"}]),
+    T("t12", "Possession change and reset button restore 24", "r6", [click("#start-btn"), {"op": "wait", "ms": 1150}, click("#pause-btn"), click("#possession-btn"), {"op": "text", "sel": "#shot-el", "equals": "24"}, click("#start-btn"), {"op": "wait", "ms": 1150}, click("#shot-reset-btn"), {"op": "text", "sel": "#shot-el", "equals": "24"}]),
+    T("t13", "Timeout uses one of 3 and pauses the clock", "r7", [click("#start-btn"), {"op": "wait", "ms": 1150}, click("#home-timeout"), num("#home-timeouts", 2), {"op": "wait", "ms": 1200}, {"op": "text", "sel": "#clock-el", "equals": "09:59"}], fn="timeout()"),
+    T("t14", "Timeouts never go below 0", "r7", [click("#guest-timeout"), click("#guest-timeout"), click("#guest-timeout"), click("#guest-timeout"), num("#guest-timeouts", 0), num("#home-timeouts", 3)], hidden=True),
+    T("t15", "NEW GAME also resets possession, clock, shot clock and timeouts", "r5", [click("#possession-btn"), click("#home-timeout"), click("#new-game"), {"op": "text", "sel": "#possession-el", "equals": "HOME"}, {"op": "text", "sel": "#clock-el", "equals": "10:00"}, {"op": "text", "sel": "#shot-el", "equals": "24"}, num("#home-timeouts", 3)]),
+]
+scoreboard3.update(version=2, solution_files={"index.html": page("Game Console", SBX_BODY), "index.css": SBX_CSS, "index.js": SBX_JS + "render()\n"},
+    tests=SB3_TESTS + EXTRA_L4, duration=150,
+    requirements=scoreboard3["requirements"] + [{"id": "r6", "text": "24-second shot clock"}, {"id": "r7", "text": "Timeouts per team"}],
+    description="Build a full basketball game console: game clock, 24-second shot clock, fouls, timeouts, possession, undo, event history and saving to localStorage.",
+    instructions=scoreboard3["instructions"].replace("\n\nRequired IDs", "\n- **Shot clock** starts at `24`, counts down with the game clock, resets to 24 on possession change or with the reset button. At 0 possession switches (shot clock violation)\n- **Timeouts**: each team starts with 3; a timeout pauses the game clock, is logged and can never go below 0\n- NEW GAME resets everything, including possession, clocks and timeouts\n\nRequired IDs").replace(HOOKS, HOOKS2))
+PRO_EXTRA = [
+    T("t9", "Statistics count 1/2/3-pointers per team", "r5", [click("#home-1"), click("#home-3"), click("#home-3"), {"op": "text", "sel": "#home-stats", "contains": "3PT 2"}, {"op": "text", "sel": "#home-stats", "contains": "1PT 1"}, click("#undo-btn"), {"op": "text", "sel": "#home-stats", "contains": "3PT 1"}]),
+    T("t10", "Export shows the game as JSON", "r5", [click("#home-2"), click("#guest-foul"), click("#export-btn"), {"op": "text", "sel": "#export-el", "contains": "\"home\": 2"}, {"op": "text", "sel": "#export-el", "contains": "HOME +2"}]),
+    T("t11", "Keyboard: A/L fouls, X possession", "r1", [{"op": "key", "key": "a"}, {"op": "key", "key": "l"}, {"op": "key", "key": "l"}, {"op": "key", "key": "x"}, num("#home-fouls", 1), num("#guest-fouls", 2), {"op": "text", "sel": "#possession-el", "equals": "GUEST"}]),
+    T("t12", "NEW GAME keeps the configured quarter length", "r2", [{"op": "input", "sel": "#minutes-input", "value": "8"}, click("#apply-minutes"), click("#home-3"), click("#new-game"), {"op": "text", "sel": "#clock-el", "equals": "08:00"}, num("#home-score", 0)]),
+    T("t13", "Shot clock and timeouts work", "r3", [click("#home-timeout"), num("#home-timeouts", 2), click("#start-btn"), {"op": "wait", "ms": 1150}, {"op": "text", "sel": "#shot-el", "equals": "23"}]),
+    T("t14", "Scores are announced to screen readers", "r4", [{"op": "attr", "sel": "#home-score", "name": "aria-live", "notStartsWith": "off"}, {"op": "attr", "sel": "#guest-score", "name": "aria-live", "notStartsWith": "off"}], file="index.html"),
+]
+scoreboard4.update(version=2, solution_files={"index.html": page("Courtside Pro", SBX_PRO_BODY), "index.css": SBX_CSS + ".config { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; color: #8b95c9; flex-wrap: wrap; }\n.config input { width: 70px; padding: 8px; background: #05070f; color: #e8ecff; border: 2px solid #3a4590; border-radius: 8px; }\n#config-error { color: #ff5d73; margin: 0; }\n", "index.js": SBX_JS + SBX_PRO_JS + "render()\n"},
+    tests=scoreboard4["tests"] + PRO_EXTRA, duration=210,
+    requirements=scoreboard4["requirements"] + [{"id": "r5", "text": "Game statistics and JSON export"}],
+    instructions=scoreboard4["instructions"].replace("- Everything from Scoreboard v3", "- `A` / `L` add a foul for HOME / GUEST, `X` switches possession, `R` resets the shot clock.\n- As a coach I see statistics per team in `#home-stats` / `#guest-stats` as `1PT n · 2PT n · 3PT n` (undo corrects them).\n- As the club I export the game: `#export-btn` shows the game as JSON in `#export-el` (with `\"home\": <score>` and readable history like `HOME +2`) and downloads it as a .json file.\n- NEW GAME keeps the configured quarter length.\n- Everything from Scoreboard v3 including shot clock and timeouts").replace("history announced to screen readers (`aria-live`)", "scores and history announced to screen readers (`aria-live`)").replace(HOOKS, HOOKS2) + " `#home-stats #guest-stats #export-btn #export-el`")

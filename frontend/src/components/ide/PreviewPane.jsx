@@ -37,7 +37,7 @@ export function LivePreview({ files, assets, page, setPage, nonce, storage, onCo
     window.addEventListener("message", h);
     return () => window.removeEventListener("message", h);
   }, [token]);
-  return <iframe ref={ref} title="Live preview" data-testid={testid} srcDoc={srcDoc} sandbox="allow-scripts allow-forms allow-modals" className="w-full h-full border-0 bg-white" />;
+  return <iframe ref={ref} title="Live preview" data-testid={testid} srcDoc={srcDoc} sandbox="allow-scripts allow-forms allow-modals allow-downloads" className="w-full h-full border-0 bg-white" />;
 }
 
 export default function PreviewPane({ assignment, files, assets, nonce, page, setPage, storage, autoRun, setAutoRun, onRun, onReset, onConsole, onError, onStorage }) {

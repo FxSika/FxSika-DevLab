@@ -48,6 +48,12 @@ Private, single-user AI-powered coding practice IDE that complements the Scrimba
 - Generator change: the selected concepts are now the focus concepts. Allowed concepts are the focus concepts plus everything you have enabled, and the focus concepts become the assignment's required concepts.
 - The generate, validate, repair and publish steps now live in one shared module: lib/generateFlow.js.
 
+## Iteration 4 (2026-12-13)
+- Topic packs: the Practise dialog has a "Build a full topic pack (Level 1 → 5)" button. It generates and validates one assignment per level in sequence; all five share a series id (pack-*), and each later level asks for a theme that differs from the earlier ones. Each result can be started with the support mode recommended for its level.
+- Scoreboard v3 (Level 4, version 2): 24-second shot clock (counts down with the game clock, resets on possession change or with the reset button, switches possession when it runs out), 3 timeouts per team (pause the clock, logged, never below 0), NEW GAME now also resets possession, clocks and timeouts. 15 tests.
+- Courtside Pro (Level 5, version 2): statistics per team (1PT/2PT/3PT, corrected by undo), JSON export into #export-el plus a file download, keyboard shortcuts A/L (fouls), X (possession), R (shot clock reset), NEW GAME keeps the configured quarter length, scores announced via aria-live. 14 tests.
+- The preview sandbox now allows downloads, and the harness no longer intercepts blob:, data: or download links.
+
 ## Backlog
 - P0: Expand seeded content toward 40 HTML / 60 CSS / 100 JS / 30 combined assignments, including levels 4–5.
 - P1: Clear an attempt's completed status when its code later fails tests; check completion against saved code; more advanced concept detection in the generator; stricter numeric tolerance; prevent overwriting files when renaming a folder.

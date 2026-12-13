@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
-import { Play, Sparkles, Loader2, CheckCircle2 } from "lucide-react";
+import { Play, Sparkles, Loader2, CheckCircle2, Layers } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { api, errMsg } from "@/lib/api";
 import { useSettings } from "@/lib/settings";
@@ -13,6 +13,7 @@ import { LEVELS } from "@/components/common";
 const Ctx = createContext(() => {});
 export const usePractise = () => useContext(Ctx);
 const SEL = "h-8 rounded-lg border bg-card px-2 text-[12.5px]";
+const STEP = ["", "Heavily guided: extensive starter code with TODO comments and suggested names, one small task at a time.", "Guided project: partially completed HTML and CSS, incomplete JavaScript, clear requirements.", "Semi-independent: minimal starter code, a visual target and acceptance criteria.", "Independent solo project: empty linked files, visual target and functional requirements only.", "Professional client brief with user stories, edge cases, responsive and accessibility requirements; empty files."];
 
 function PractiseDialog({ concept, onClose }) {
   const nav = useNavigate();
@@ -23,6 +24,7 @@ function PractiseDialog({ concept, onClose }) {
   const [visual, setVisual] = useState(true);
   const [log, setLog] = useState([]);
   const [busy, setBusy] = useState(false);
+  const [pack, setPack] = useState([]);
   const tech = concept.split(":")[0];
 
   useEffect(() => {
@@ -37,15 +39,30 @@ function PractiseDialog({ concept, onClose }) {
     onClose();
     nav(`/workspace/${data.id}`);
   };
+  const say = (text, tone = "") => setLog((l) => [...l, { text, tone }]);
+  const params = (lvl, extra = {}) => ({
+    technology: tech === "custom" ? "js" : tech, concepts: [concept], difficulty: lvl, assignment_type: lvl >= 4 ? "build-from-scratch" : "complete-missing-code",
+    category: "", duration: [0, 20, 30, 45, 90, 150][lvl], starter_amount: "auto", guidance: "auto", visual, design_mode: lvl === 5 ? "creative" : "exact", max_concepts: 6,
+    free_text: `Focus on practising "${nameOf(concept)}" thoroughly with a fresh, realistic scenario.`, base_assignment_id: null, allow_stretch: !enabled.includes(concept), ...extra,
+  });
+  const buildPack = async () => {
+    setBusy(true); setLog([]); setPack([]);
+    const series = `pack-${concept}-${Date.now().toString(36)}`;
+    const titles = [];
+    for (let lvl = 1; lvl <= 5; lvl++) {
+      say(`— Level ${lvl}/5 · ${LEVELS[lvl]} —`, "text-primary");
+      try {
+        const res = await generateValidated(params(lvl, { series, free_text: `Topic pack step ${lvl} of 5 for "${nameOf(concept)}". ${STEP[lvl]} Use a new theme that differs from earlier steps: ${titles.join("; ") || "none yet"}.` }), say);
+        if (res.published) { titles.push(res.draft.title); setPack((p) => [...p, { level: lvl, id: res.draft.id, title: res.draft.title }]); }
+      } catch (e) { say(`Level ${lvl}: ${errMsg(e)}`, "st-failed"); }
+    }
+    say(`Pack ready: ${titles.length}/5 assignments published.`, titles.length ? "st-passed" : "st-failed");
+    setBusy(false);
+  };
   const create = async () => {
     setBusy(true); setLog([]);
-    const say = (text, tone = "") => setLog((l) => [...l, { text, tone }]);
     try {
-      const res = await generateValidated({
-        technology: tech === "custom" ? "js" : tech, concepts: [concept], difficulty: level, assignment_type: level >= 4 ? "build-from-scratch" : "complete-missing-code",
-        category: "", duration: [0, 20, 30, 45, 90, 150][level], starter_amount: "auto", guidance: "auto", visual, design_mode: "exact", max_concepts: 6,
-        free_text: `Focus on practising "${nameOf(concept)}" thoroughly with a fresh, realistic scenario.`, base_assignment_id: null, allow_stretch: !enabled.includes(concept),
-      }, say);
+      const res = await generateValidated(params(level), say);
       if (res.published) { say("Opening it in your workspace…", "st-passed"); await open(res.draft.id, support); }
     } catch (e) { say(errMsg(e), "st-failed"); toast.error(errMsg(e)); }
     finally { setBusy(false); }
@@ -83,6 +100,22 @@ function PractiseDialog({ concept, onClose }) {
         <button className="mt-3 h-9 rounded-lg bg-primary text-primary-foreground font-semibold inline-flex items-center justify-center gap-2 disabled:opacity-60" onClick={create} disabled={busy} data-testid="practise-generate-btn">
           {busy ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />}{busy ? "Building, testing and publishing…" : `Make a new Level ${level} assignment for me`}
         </button>
+        <button className="h-9 rounded-lg border border-primary/50 text-primary font-semibold inline-flex items-center justify-center gap-2 hover:bg-primary/10 disabled:opacity-60" onClick={buildPack} disabled={busy} data-testid="practise-pack-btn">
+          <Layers size={15} />Build a full topic pack (Level 1 → 5)
+        </button>
+        <p className="text-[11px] text-muted-foreground -mt-1">5 validated assignments from Guided to a professional brief, about 5–15 minutes and 5–15 AI requests. Keep this window open.</p>
+        {pack.length > 0 && (
+          <div className="space-y-1.5" data-testid="practise-pack-list">
+            {pack.map((x) => (
+              <div key={x.id} className="flex items-center gap-2 rounded-lg border px-3 py-2 pop-in">
+                <span className={`lvl-${x.level} lvl-chip rounded-full px-1.5 text-[10.5px] font-bold`}>L{x.level}</span>
+                <span className="flex-1 truncate">{x.title}</span>
+                <span className="text-[10.5px] text-muted-foreground">{SUPPORT[recommendedSupport(x.level)].label}</span>
+                <button className="tbtn border" disabled={busy} onClick={() => open(x.id, recommendedSupport(x.level))} data-testid={`pack-open-${x.level}`}><Play size={12} />Start</button>
+              </div>
+            ))}
+          </div>
+        )}
         {!enabled.includes(concept) && <p className="text-[11px] st-warn">This topic is not enabled in your knowledge yet – it will be a stretch challenge.</p>}
       </DialogContent>
     </Dialog>

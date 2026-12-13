@@ -128,6 +128,7 @@ class GenReq(BaseModel):
     free_text: str = ""
     base_assignment_id: Optional[str] = None
     allow_stretch: bool = False
+    series: Optional[str] = None
 
 
 class RepairReq(BaseModel):
@@ -489,7 +490,7 @@ async def _generate(req: GenReq):
         raise HTTPException(502, f"AI generation failed: {str(e)[:200]}")
     draft.update({"id": "gen-" + uuid.uuid4().hex[:10], "version": 1, "source": "generated", "technology": req.technology, "difficulty": req.difficulty,
                   "visual": req.visual, "design_mode": req.design_mode if req.visual else "none", "allowed_concepts": allowed,
-                  "required_concepts": focus or [c for c in draft.get("required_concepts_ids", []) if c in allowed] or [c for c in allowed if c.startswith(req.technology + ":")][:4] or allowed[:3], "series": base.get("series") if base else None,
+                  "required_concepts": focus or [c for c in draft.get("required_concepts_ids", []) if c in allowed] or [c for c in allowed if c.startswith(req.technology + ":")][:4] or allowed[:3], "series": req.series or (base.get("series") if base else None),
                   "prerequisites": [], "assets": [], "kind": draft.get("kind", "project"), "duration": req.duration, "type": req.assignment_type})
     await db.drafts.insert_one({"id": draft["id"], "draft": dict(draft), "params": req.model_dump(), "created_at": now(), "repairs": 0})
     draft.pop("_id", None)
