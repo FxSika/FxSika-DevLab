@@ -98,6 +98,14 @@
 
 .font-display { font-family: "Bricolage Grotesque", "IBM Plex Sans", sans-serif; letter-spacing: -0.01em; }
 h1.font-display { font-weight: 800; }
+.mascot-blink { transform-box: fill-box; transform-origin: center; animation: blink 4.5s infinite; }
+@keyframes blink { 0%, 93%, 100% { transform: scaleY(1); } 95.5% { transform: scaleY(0.1); } }
+.mascot-tail { transform-box: fill-box; transform-origin: 0% 90%; animation: wag 2.6s ease-in-out infinite; }
+@keyframes wag { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(-9deg); } }
+.mascot-ear-l, .mascot-ear-r { transform-box: fill-box; transform-origin: 50% 100%; transition: transform .25s ease; }
+.mascot:hover .mascot-ear-l { transform: rotate(-10deg); } .mascot:hover .mascot-ear-r { transform: rotate(10deg); }
+.cert-medal { background: radial-gradient(circle at 35% 30%, #fff3c4, #f5b83d 55%, #c98316); box-shadow: 0 0 0 2px #fde68a55, 0 4px 14px #f59e0b55; }
+@media (prefers-reduced-motion: reduce) { .mascot-blink, .mascot-tail { animation: none; } }
 .mascot-bounce { animation: bob 1.6s ease-in-out infinite; transform-origin: 50% 90%; }
 @keyframes bob { 0%, 100% { transform: translateY(0) rotate(0); } 30% { transform: translateY(-4px) rotate(-4deg); } 60% { transform: translateY(0) rotate(3deg); } }
 .tech-html { --t: 22 92% 58%; } .tech-css { --t: 212 92% 62%; } .tech-js { --t: 48 96% 55%; } .tech-combined { --t: 280 70% 68%; }

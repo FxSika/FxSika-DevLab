@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { api, errMsg } from "@/lib/api";
 import { useSettings } from "@/lib/settings";
 import { TECH, LEVELS } from "@/components/common";
-import { Bubble, say } from "@/components/Mascot";
+import { Bubble, say, PackCertificate } from "@/components/Mascot";
 import StartDialog from "@/components/StartDialog";
 import { usePractise, usePacks, conceptOfSeries } from "@/components/Practise";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -67,7 +67,7 @@ function Card({ a, locked, missing, last, onStart, onContinue }) {
 function PackRow({ pack, onSlot, onOpen }) {
   const done = pack.slots.filter((s) => s.a?.progress === "completed").length;
   return (
-    <article className="rounded-xl border bg-card p-3 sm:p-4" data-testid={`pack-row-${pack.series}`}>
+    <article className={`rounded-xl border bg-card p-3 sm:p-4 ${done === 5 ? "border-amber-400/50" : ""}`} data-testid={`pack-row-${pack.series}`}>
       <div className="flex items-center gap-2 flex-wrap">
         <Layers size={15} className="text-primary" />
         <button className="font-display font-semibold hover:text-primary text-left" onClick={onOpen} data-testid={`pack-title-${pack.series}`}>{pack.name}</button>
@@ -75,6 +75,7 @@ function PackRow({ pack, onSlot, onOpen }) {
         <span className="text-[11px] text-muted-foreground">{pack.date}</span>
         <span className="ml-auto text-[12px] text-muted-foreground" data-testid={`pack-progress-${pack.series}`}>{done}/5 completed</span>
       </div>
+      {done === 5 && <div className="mt-2"><PackCertificate name={pack.name.replace("Topic pack · ", "")} testid={`pack-certificate-${pack.series}`} /></div>}
       <div className="h-1.5 rounded-full bg-muted mt-2 overflow-hidden"><div className="h-full bg-primary transition-[width] duration-500" style={{ width: `${done * 20}%` }} /></div>
       <div className="grid grid-cols-5 gap-1.5 mt-3">
         {pack.slots.map(({ level, a, status }) => {

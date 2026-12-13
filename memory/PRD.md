@@ -59,6 +59,10 @@ Private, single-user AI-powered coding practice IDE that complements the Scrimba
 - Pack overview: Challenges has a "Topic packs" section with one row per series pack-*: name, date, a completed/5 progress bar, and 5 level slots (status icon, title; clicking opens StartDialog). Packs still building show live slot states.
 - Restart support: restarting from My Attempts and from the Workspace Restart button keeps the attempt's support mode and its no-hints setting.
 
+## Iteration 6 (2026-12-13)
+- Cuter mascot Sika: gradient fur, big glossy eyes, blinking, wagging tail, ears that wiggle on hover, blush, a little collar; per-mood expressions (party hat with star eyes, thought bubbles, a tear). Gradient ids are unique per instance (useId). Animations are off with reduced motion.
+- Pack certificates: PackCertificate (a gold medallion with the party mascot and "Pack master"). Shown in the pack row on Challenges (with a gold border) once all 5 levels are completed, and in the new "Pack certificates" section on Progress.
+
 ## Backlog
 - P0: Expand seeded content toward 40 HTML / 60 CSS / 100 JS / 30 combined assignments, including levels 4–5.
 - P1: Clear an attempt's completed status when its code later fails tests; check completion against saved code; more advanced concept detection in the generator; stricter numeric tolerance; prevent overwriting files when renaming a folder.

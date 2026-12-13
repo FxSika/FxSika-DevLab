@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { Flame, CalendarDays, Trophy, FolderGit2, Sparkles } from "lucide-react";
 import { api } from "@/lib/api";
 import { useSettings } from "@/lib/settings";
-import { Bubble, say } from "@/components/Mascot";
-import { usePractise } from "@/components/Practise";
+import { Bubble, say, PackCertificate } from "@/components/Mascot";
+import { usePractise, conceptOfSeries } from "@/components/Practise";
 
 function Stat({ icon: Icon, label, value, tone, testid }) {
   return (
@@ -28,10 +28,18 @@ function Heat({ heat }) {
 }
 
 export default function Progress() {
-  const { settings } = useSettings();
+  const { settings, nameOf } = useSettings();
   const practise = usePractise();
   const [p, setP] = useState(null);
-  useEffect(() => { api.get("/progress").then((r) => setP(r.data)); }, []);
+  const [certs, setCerts] = useState([]);
+  useEffect(() => {
+    api.get("/progress").then((r) => setP(r.data));
+    api.get("/assignments").then((r) => {
+      const m = {};
+      for (const a of r.data) if (a.series?.startsWith("pack-")) (m[a.series] ||= []).push(a);
+      setCerts(Object.entries(m).filter(([, l]) => [1, 2, 3, 4, 5].every((d) => l.some((a) => a.difficulty === d && a.progress === "completed"))).map(([s]) => s));
+    });
+  }, []);
   const L = say(settings.language);
   if (!p) return <div className="p-8 text-muted-foreground">Loading…</div>;
   const name = (id) => p.names[id] || id;
@@ -51,6 +59,11 @@ export default function Progress() {
           <Stat icon={FolderGit2} label="Attempts" value={p.total_attempts} tone="text-primary" testid="stat-attempts" />
           <Stat icon={Trophy} label="Completed" value={p.completed} tone="st-passed" testid="stat-completed" />
         </div>
+        <section className="rounded-xl border bg-card p-4" data-testid="pack-certificates">
+          <h2 className="font-display text-base mb-1">Pack certificates</h2>
+          {certs.length ? <div className="flex flex-wrap gap-4 mt-3">{certs.map((s) => <PackCertificate key={s} name={nameOf(conceptOfSeries(s))} testid={`certificate-${s}`} />)}</div>
+            : <p className="text-muted-foreground text-[12.5px]">Finish all five levels of a topic pack to earn a certificate with Sika.</p>}
+        </section>
         <div className="grid lg:grid-cols-[auto_1fr] gap-6">
           <section className="rounded-xl border bg-card p-4">
             <h2 className="font-display text-base mb-3">Last 4 weeks</h2>
