@@ -3,6 +3,7 @@ import { LibraryBig, Code2, Sparkles, History, Settings2, Moon, Sun, Flame } fro
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useSettings } from "@/lib/settings";
 import Mascot from "@/components/Mascot";
+import { PractiseProvider } from "@/components/Practise";
 
 const NAV = [
   { to: "/challenges", icon: LibraryBig, label: "Challenges", id: "nav-challenges" },
@@ -37,7 +38,7 @@ export default function Shell() {
             {dark ? <Sun size={17} /> : <Moon size={17} />}
           </button>
         </nav>
-        <main className="flex-1 min-w-0 min-h-0 overflow-hidden"><Outlet /></main>
+        <main className="flex-1 min-w-0 min-h-0 overflow-hidden"><PractiseProvider><Outlet /></PractiseProvider></main>
         <nav className="md:hidden flex items-center justify-around h-14 border-t shrink-0 px-1" style={{ background: "hsl(var(--panel-2))", paddingBottom: "env(safe-area-inset-bottom)" }} data-testid="mobile-nav">
           {NAV.map(({ to, icon: Icon, label, id }) => (
             <NavLink key={to} to={to} data-testid={`m-${id}`} className={(s) => `${itemCls(s)} flex-1 h-11 mx-0.5`}>

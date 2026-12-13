@@ -7,6 +7,7 @@ import { useSettings } from "@/lib/settings";
 import { TECH, LEVELS } from "@/components/common";
 import { Bubble, say } from "@/components/Mascot";
 import StartDialog from "@/components/StartDialog";
+import { usePractise } from "@/components/Practise";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Checkbox } from "@/components/ui/checkbox";
 
@@ -75,6 +76,7 @@ export default function Challenges() {
   const [f, setF] = useState({ q: "", tech: "", module: "", diff: "", guide: "", vis: "", kind: "", prog: "", avail: false, concepts: params.get("concept") ? [params.get("concept")] : [] });
   const set = (k) => (e) => setF((s) => ({ ...s, [k]: e?.target ? (e.target.type === "checkbox" ? e.target.checked : e.target.value) : e }));
   const L = say(settings.language);
+  const practise = usePractise();
 
   useEffect(() => {
     Promise.all([api.get("/assignments"), api.get("/attempts"), api.get("/progress")]).then(([a, b, p]) => { setItems(a.data); setAttempts(b.data); setProg(p.data); }).catch((e) => toast.error(errMsg(e)));
@@ -137,6 +139,7 @@ export default function Challenges() {
             <select className={SEL} value={f.prog} onChange={set("prog")} data-testid="filter-progress"><option value="">Status</option>{Object.entries(PROG).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
             <label className="flex items-center gap-1.5 text-[12px] text-muted-foreground"><input type="checkbox" checked={f.avail} onChange={set("avail")} data-testid="filter-available" />Only my concepts</label>
             {f.concepts.length > 0 && <span className="text-[12px] text-primary">concept: {f.concepts.map(nameOf).join(", ")}</span>}
+            {f.concepts.length === 1 && <button className="h-8 px-3 rounded-lg bg-primary text-primary-foreground text-[12px] font-semibold inline-flex items-center gap-1.5" onClick={() => practise(f.concepts[0])} data-testid="practise-topic-btn"><Sparkles size={13} />Practise this topic</button>}
           </div>
         </div>
 
@@ -159,7 +162,7 @@ export default function Challenges() {
             </section>
           );
         })}
-        {!rows.length && <div className="py-16 flex justify-center" data-testid="challenges-empty"><Bubble mood="thinking">No assignments match these filters. Clear some, or generate a new one!</Bubble></div>}
+        {!rows.length && <div className="py-16 flex justify-center" data-testid="challenges-empty"><div className="flex flex-col items-center gap-3"><Bubble mood="thinking">No assignments match these filters. Clear some, or let me build one!</Bubble>{f.concepts.length === 1 && <button className="h-9 px-4 rounded-lg bg-primary text-primary-foreground font-semibold inline-flex items-center gap-2" onClick={() => practise(f.concepts[0])} data-testid="practise-empty-btn"><Sparkles size={14} />Make one for “{nameOf(f.concepts[0])}”</button>}</div></div>}
       </div>
       <StartDialog assignment={picking} onClose={() => setPicking(null)} onPick={(s) => { const a = picking; setPicking(null); start(a, s); }} />
     </div>

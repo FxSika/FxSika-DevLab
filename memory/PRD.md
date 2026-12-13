@@ -42,6 +42,12 @@ Private, single-user AI-powered coding practice IDE that complements the Scrimba
 - Progress page: streak, 4-week heatmap, needs-repetition list, practised concepts, enabled concepts not practised yet (/api/progress; db.activity is updated on save and on completion).
 - Fixes: localStorage shim in the reference page, saves keep a snapshot of the files at the moment they are queued, file actions are always visible on mobile.
 
+## Iteration 3 (2026-12-13)
+- Practise button: opens a dialog that first lists existing assignments for the concept. If there is none, or if you ask for a new one, it generates, validates, repairs if needed, publishes and opens the assignment with the chosen level and support mode.
+- Where to find it: Progress page (needs repetition, practised and untouched concepts), every concept row in Settings → Knowledge, and the Challenges page when filtered to one concept (also from its empty state).
+- Generator change: the selected concepts are now the focus concepts. Allowed concepts are the focus concepts plus everything you have enabled, and the focus concepts become the assignment's required concepts.
+- The generate, validate, repair and publish steps now live in one shared module: lib/generateFlow.js.
+
 ## Backlog
 - P0: Expand seeded content toward 40 HTML / 60 CSS / 100 JS / 30 combined assignments, including levels 4–5.
 - P1: Clear an attempt's completed status when its code later fails tests; check completion against saved code; more advanced concept detection in the generator; stricter numeric tolerance; prevent overwriting files when renaming a folder.

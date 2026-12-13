@@ -473,21 +473,23 @@ async def _generate(req: GenReq):
     s = await get_settings()
     await ai_quota()
     base = await assignment_or_404(req.base_assignment_id, full=True) if req.base_assignment_id else None
-    allowed = [c for c in req.concepts if c in IDS or req.allow_stretch] if req.concepts else enabled_ids(s)
-    if not req.allow_stretch:
-        enabled = set(enabled_ids(s))
-        blocked = [c for c in allowed if c not in enabled]
-        if blocked:
-            raise HTTPException(400, f"Not enabled in your knowledge settings: {', '.join(concept_names(blocked))}. Enable them or allow a stretch challenge.")
+    enabled = enabled_ids(s)
+    valid = IDS | {c["id"] for c in s.get("custom_concepts", [])}
+    focus = [c for c in req.concepts if c in valid]
+    blocked = [c for c in focus if c not in enabled]
+    if blocked and not req.allow_stretch:
+        raise HTTPException(400, f"Not enabled in your knowledge settings: {', '.join(concept_names(blocked))}. Enable them or allow a stretch challenge.")
+    allowed = list(dict.fromkeys(focus + enabled))
+    params = {**req.model_dump(), "focus": [f"{k} ({v})" for k, v in zip(focus, concept_names(focus))]}
     try:
         names = dict(zip(allowed, concept_names(allowed)))
-        draft = await ai.generate(req.model_dump(), [f"{k} ({v})" for k, v in names.items()], concept_names(enabled_ids(s)), base)
+        draft = await ai.generate(params, [f"{k} ({v})" for k, v in names.items()], concept_names(enabled_ids(s)), base)
     except Exception as e:
         logger.exception("generate failed")
         raise HTTPException(502, f"AI generation failed: {str(e)[:200]}")
     draft.update({"id": "gen-" + uuid.uuid4().hex[:10], "version": 1, "source": "generated", "technology": req.technology, "difficulty": req.difficulty,
                   "visual": req.visual, "design_mode": req.design_mode if req.visual else "none", "allowed_concepts": allowed,
-                  "required_concepts": [c for c in draft.get("required_concepts_ids", []) if c in allowed] or [c for c in allowed if c.startswith(req.technology + ":")][:4] or allowed[:3], "series": base.get("series") if base else None,
+                  "required_concepts": focus or [c for c in draft.get("required_concepts_ids", []) if c in allowed] or [c for c in allowed if c.startswith(req.technology + ":")][:4] or allowed[:3], "series": base.get("series") if base else None,
                   "prerequisites": [], "assets": [], "kind": draft.get("kind", "project"), "duration": req.duration, "type": req.assignment_type})
     await db.drafts.insert_one({"id": draft["id"], "draft": dict(draft), "params": req.model_dump(), "created_at": now(), "repairs": 0})
     draft.pop("_id", None)

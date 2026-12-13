@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Download, Plus } from "lucide-react";
+import { Download, Plus, Sparkles } from "lucide-react";
 import { api, download, errMsg } from "@/lib/api";
 import { useSettings } from "@/lib/settings";
 import { TECH } from "@/components/common";
+import { usePractise } from "@/components/Practise";
 
 const STATES = [["not_studied", "Not studied"], ["studying", "Studying"], ["available", "Available"]];
 const SRC = { "scrimba-public": ["Scrimba (public syllabus)", "text-primary"], "your-list": ["your curriculum list", "text-muted-foreground"], beyond: ["beyond Scrimba", "st-warn"], custom: ["custom", "text-sky-400"] };
@@ -21,6 +22,7 @@ function Seg({ value, onChange, testid }) {
 
 function Knowledge() {
   const { settings, catalog, update } = useSettings();
+  const practise = usePractise();
   const [tech, setTech] = useState("js");
   const [nc, setNc] = useState({ module: "", name: "" });
   const statuses = settings.concepts;
@@ -56,6 +58,7 @@ function Knowledge() {
             {list.map((c) => (
               <div key={c.id} className="flex items-center gap-2 px-3 py-1 border-b border-border/40 text-[12.5px]">
                 <span className="flex-1">{c.name}</span>
+                <button className="tbtn h-6 px-1.5 text-primary" title="Practise this concept" onClick={() => practise(c.id)} data-testid={`practise-btn-${c.id}`}><Sparkles size={12} /><span className="hidden sm:inline">Practise</span></button>
                 <Seg value={statuses[c.id] || "not_studied"} onChange={(v) => setMany([c.id], v)} testid={`concept-${c.id}`} />
               </div>
             ))}

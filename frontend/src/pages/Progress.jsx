@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { Flame, CalendarDays, Trophy, FolderGit2, RotateCcw, Sparkles } from "lucide-react";
+import { Flame, CalendarDays, Trophy, FolderGit2, Sparkles } from "lucide-react";
 import { api } from "@/lib/api";
 import { useSettings } from "@/lib/settings";
 import { Bubble, say } from "@/components/Mascot";
+import { usePractise } from "@/components/Practise";
 
 function Stat({ icon: Icon, label, value, tone, testid }) {
   return (
@@ -28,8 +28,8 @@ function Heat({ heat }) {
 }
 
 export default function Progress() {
-  const nav = useNavigate();
   const { settings } = useSettings();
+  const practise = usePractise();
   const [p, setP] = useState(null);
   useEffect(() => { api.get("/progress").then((r) => setP(r.data)); }, []);
   const L = say(settings.language);
@@ -66,8 +66,7 @@ export default function Progress() {
                   <span className="font-medium">{name(c.id)}</span>
                   {c.reasons.map((r) => <span key={r} className="text-[11px] px-1.5 rounded st-warn bg-amber-500/10">{r}</span>)}
                   <span className="ml-auto flex gap-1">
-                    <button className="tbtn" onClick={() => nav(`/challenges?concept=${encodeURIComponent(c.id)}`)} data-testid={`practise-${c.id}`}><RotateCcw size={13} />Practise</button>
-                    <button className="tbtn text-primary" onClick={() => nav(`/generate?concept=${encodeURIComponent(c.id)}`)}><Sparkles size={13} />New</button>
+                    <button className="tbtn text-primary border" onClick={() => practise(c.id)} data-testid={`practise-${c.id}`}><Sparkles size={13} />Practise</button>
                   </span>
                 </div>
               ))}
@@ -79,7 +78,7 @@ export default function Progress() {
           {!p.practised.length && <p className="text-muted-foreground">Start an assignment and your concepts appear here.</p>}
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
             {p.practised.map((c) => (
-              <div key={c.id} className="rounded-lg border px-3 py-2">
+              <div key={c.id} className="rounded-lg border px-3 py-2 cursor-pointer card-hover" onClick={() => practise(c.id)} title="Practise this concept">
                 <div className="font-medium truncate">{name(c.id)}</div>
                 <div className="text-[11px] text-muted-foreground mono">{c.completed}/{c.attempts} completed · last {c.last.slice(0, 10)}</div>
                 <div className="h-1.5 rounded bg-muted mt-1.5 overflow-hidden"><div className="h-full rounded bg-emerald-500" style={{ width: `${(c.completed / c.attempts) * 100}%` }} /></div>
@@ -90,7 +89,7 @@ export default function Progress() {
         {p.untouched.length > 0 && (
           <section className="rounded-xl border bg-card p-4" data-testid="untouched-list">
             <h2 className="font-display text-base mb-2">Enabled but not practised yet</h2>
-            <div className="flex flex-wrap gap-1.5">{p.untouched.map((c) => <button key={c} onClick={() => nav(`/challenges?concept=${encodeURIComponent(c)}`)} className="h-6 px-2 rounded-full border text-[11.5px] text-muted-foreground hover:text-foreground hover:border-primary">{name(c)}</button>)}</div>
+            <div className="flex flex-wrap gap-1.5">{p.untouched.map((c) => <button key={c} onClick={() => practise(c)} data-testid={`untouched-${c}`} className="h-6 px-2 rounded-full border text-[11.5px] text-muted-foreground hover:text-foreground hover:border-primary">{name(c)}</button>)}</div>
           </section>
         )}
       </div>

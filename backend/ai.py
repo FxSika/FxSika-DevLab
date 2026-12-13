@@ -135,7 +135,7 @@ async def generate(p, allowed, enabled, base):
     prompt = f"""Technology: {p['technology']}. Difficulty: {p['difficulty']}/5 (1 guided with TODO comments ... 5 professional brief, empty files).
 Assignment type: {p['assignment_type']}. Category/theme: {p['category'] or 'your choice'}. Duration: ~{p['duration']} min.
 Starter code amount: {p['starter_amount']}. Guidance: {p['guidance']}. Visual: {p['visual']} ({p['design_mode']}). Max concepts: {p['max_concepts']}.
-ALLOWED CONCEPTS (use only these): {', '.join(allowed)}
+FOCUS CONCEPTS (the assignment MUST mainly practise these): {', '.join(p.get('focus') or []) or 'pick from allowed'}\nALLOWED CONCEPTS (use only these): {', '.join(allowed)}
 Learner's full enabled knowledge: {', '.join(enabled)}
 {variation}
 Learner request: {p['free_text'][:1500] or 'none'}
