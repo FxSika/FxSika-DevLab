@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
-import { ChevronLeft, CheckCheck, Play, FileArchive, RotateCcw, PanelLeft, PanelRight, PanelBottom, Maximize2, Minimize2, Expand, Loader2, Check, Circle, AlertTriangle, LayoutTemplate, BookOpen, FolderTree, Code2, Eye, FlaskConical } from "lucide-react";
+import { ChevronLeft, CheckCheck, Play, FileArchive, RotateCcw, PanelLeft, PanelRight, PanelBottom, Maximize2, Minimize2, Expand, Loader2, Check, Circle, AlertTriangle, CloudOff, LayoutTemplate, BookOpen, FolderTree, Code2, Eye, FlaskConical } from "lucide-react";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
-import { api, errMsg, download, exportZip, importZip, uploadAsset, runJob } from "@/lib/api";
+import { api, errMsg, download, exportZip, importZip, uploadAsset, runJob, pendingCount } from "@/lib/api";
 import { isText } from "@/lib/bundler";
 import { hashFiles, syntaxCheck } from "@/lib/analysis";
 import { runTests, summarize } from "@/lib/runner";
@@ -19,7 +19,7 @@ import { SUPPORT } from "@/components/StartDialog";
 import { useIsMobile } from "@/lib/useIsMobile";
 
 const slugify = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-const SAVE = { saved: [Check, "Saved", "st-passed"], dirty: [Circle, "Unsaved", "st-warn"], saving: [Loader2, "Saving…", "text-muted-foreground"], error: [AlertTriangle, "Save failed – retrying", "st-failed"] };
+const SAVE = { saved: [Check, "Saved", "st-passed"], dirty: [Circle, "Unsaved", "st-warn"], saving: [Loader2, "Saving…", "text-muted-foreground"], error: [AlertTriangle, "Save failed – retrying", "st-failed"], offline: [CloudOff, "Saved offline", "st-warn"] };
 
 function useLatest(v) { const r = useRef(v); r.current = v; return r; }
 
@@ -95,9 +95,9 @@ export default function Workspace() {
       if (ver === savedVer.current) return;
       setSave("saving");
       try {
-        await api.put(`/attempts/${id}`, snapshot);
+        const { data } = await api.put(`/attempts/${id}`, snapshot);
         savedVer.current = ver;
-        setSave(ver === editVer.current ? "saved" : "dirty");
+        setSave(ver !== editVer.current ? "dirty" : data?.__offline ? "offline" : "saved");
       } catch (e) { setSave("error"); toast.error("Save failed: " + errMsg(e)); }
     });
     return saveChain.current;
@@ -114,9 +114,11 @@ export default function Workspace() {
   useEffect(() => () => { if (editVer.current !== savedVer.current) doSave(); }, [doSave]);
 
   useEffect(() => {
-    const h = (e) => { if (save !== "saved") { e.preventDefault(); e.returnValue = ""; } };
+    const synced = () => { if (save === "offline" && !pendingCount()) setSave("saved"); };
+    window.addEventListener("fx:outbox", synced);
+    const h = (e) => { if (save !== "saved" && save !== "offline") { e.preventDefault(); e.returnValue = ""; } };
     window.addEventListener("beforeunload", h);
-    return () => window.removeEventListener("beforeunload", h);
+    return () => { window.removeEventListener("beforeunload", h); window.removeEventListener("fx:outbox", synced); };
   }, [save]);
 
   const runPreview = useCallback(() => { setLogs([]); setRuntime([]); setNonce((n) => n + 1); }, []);
@@ -230,7 +232,7 @@ export default function Workspace() {
     try {
       await api.post(`/attempts/${attemptId}/complete`, { results: { hash: results.hash, tests: results.tests, at: results.at }, design_confirmed: designOk });
       setAttempt((a) => ({ ...a, status: "completed" }));
-      toast.success("Assignment completed");
+      toast.success(navigator.onLine ? "Assignment completed" : "Assignment completed – it syncs when you are back online");
     } catch (e) { toast.error(errMsg(e)); }
   };
   const reveal = async () => {

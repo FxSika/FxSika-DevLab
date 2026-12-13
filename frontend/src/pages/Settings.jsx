@@ -1,3 +1,4 @@
+import { InstallButton } from "@/components/Offline";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Download, Plus, Sparkles } from "lucide-react";
@@ -117,7 +118,7 @@ export default function Settings() {
   return (
     <div className="h-full flex flex-col" data-testid="settings-page">
       <header className="px-4 sm:px-6 pt-5 pb-0 border-b">
-        <h1 className="font-display text-2xl mb-3">Settings</h1>
+        <div className="flex items-center gap-3 mb-3"><h1 className="font-display text-2xl">Settings</h1><InstallButton className="ml-auto h-8 px-3 rounded-lg border border-primary/50 text-primary text-[12.5px] font-semibold inline-flex items-center gap-1.5 hover:bg-primary/10">Install app</InstallButton></div>
         <div className="flex gap-1">
           {[["knowledge", "Knowledge"], ["prefs", "Editor, language & AI"]].map(([k, l]) => (
             <button key={k} onClick={() => setTab(k)} className={`px-3 h-8 text-[12.5px] border-b-2 ${tab === k ? "border-primary text-foreground" : "border-transparent text-muted-foreground"}`} data-testid={`settings-tab-${k}`}>{l}</button>

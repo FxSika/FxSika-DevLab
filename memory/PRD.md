@@ -63,6 +63,13 @@ Private, single-user AI-powered coding practice IDE that complements the Scrimba
 - Cuter mascot Sika: gradient fur, big glossy eyes, blinking, wagging tail, ears that wiggle on hover, blush, a little collar; per-mood expressions (party hat with star eyes, thought bubbles, a tear). Gradient ids are unique per instance (useId). Animations are off with reduced motion.
 - Pack certificates: PackCertificate (a gold medallion with the party mascot and "Pack master"). Shown in the pack row on Challenges (with a gold border) once all 5 levels are completed, and in the new "Pack certificates" section on Progress.
 
+## Iteration 7 (2026-12-13) – PWA & offline
+- Installable PWA: public/manifest.json (FxSika DevLab, standalone, shortcuts), fox icons in public/icons (192/512/maskable/apple-touch/favicon), meta tags in index.html, and an "Install app" button (beforeinstallprompt) in the activity bar and Settings.
+- public/sw.js (cache fxsika-v2): API GETs are network-first with a 6 s fallback to cache (except /api/jobs and /api/ai); navigations network-first with index.html as fallback; hashed /static and /icons cache-first; jsdelivr (Monaco) and Google Fonts cache-first; hot-update and ws are not intercepted.
+- warmCache() (components/Offline.jsx) runs on controllerchange, after 8 s and after a sync. It fetches the library, attempts, settings, concepts and progress, the 12 most recent attempts with their assignments, and the static/CDN resources already loaded.
+- Offline outbox (lib/api.js, localStorage fx:outbox): PUT /attempts/:id, POST /attempts/:id/complete and PUT /settings are queued when offline (PUTs to the same URL are merged), and queued PUT data is merged into GET responses. flushOutbox uses a separate axios instance without interceptors and runs on the online event, at startup and every 20 s. Ordering: once the queue is non-empty, new saves join the queue as well.
+- UI: the save indicator shows "Saved offline", then "Saved" after sync; OfflineBadge in the activity bar or as a mobile pill; a toast after syncing; errMsg gives a clear offline message. Online-only: AI, generating, new attempts, uploads.
+
 ## Backlog
 - P0: Expand seeded content toward 40 HTML / 60 CSS / 100 JS / 30 combined assignments, including levels 4–5.
 - P1: Clear an attempt's completed status when its code later fails tests; check completion against saved code; more advanced concept detection in the generator; stricter numeric tolerance; prevent overwriting files when renaming a folder.

@@ -4,7 +4,53 @@ import { isText } from "./bundler";
 
 const BACKEND = process.env.REACT_APP_BACKEND_URL;
 export const api = axios.create({ baseURL: `${BACKEND}/api` });
-export const errMsg = (e) => e?.response?.data?.detail || e?.message || "Request failed";
+const raw = axios.create({ baseURL: `${BACKEND}/api`, timeout: 20000 });
+export const errMsg = (e) => e?.response?.data?.detail || (!navigator.onLine ? "You are offline – this needs an internet connection." : e?.message) || "Request failed";
+
+// Offline outbox: queued saves are replayed in order when the connection returns.
+const OUT = "fx:outbox";
+const QUEUE = [/^\/attempts\/[^/]+$/, /^\/attempts\/[^/]+\/complete$/, /^\/settings$/];
+const readOut = () => { try { return JSON.parse(localStorage.getItem(OUT) || "[]"); } catch { return []; } };
+const writeOut = (q) => { localStorage.setItem(OUT, JSON.stringify(q)); window.dispatchEvent(new Event("fx:outbox")); };
+export const pendingCount = () => readOut().length;
+const queueable = (c) => ["put", "post"].includes(c.method) && QUEUE.some((r) => r.test(c.url));
+const bodyOf = (c) => (typeof c.data === "string" ? JSON.parse(c.data) : c.data || {});
+function enqueue(c) {
+  const q = readOut();
+  const data = bodyOf(c);
+  const same = c.method === "put" && q.find((o) => o.method === "put" && o.url === c.url);
+  if (same) { Object.assign(same.data, data); same.v += 1; } else q.push({ id: Math.random().toString(36).slice(2), v: 1, method: c.method, url: c.url, data });
+  writeOut(q);
+  return { data: { __offline: true }, status: 202, statusText: "Queued", headers: {}, config: c };
+}
+api.interceptors.request.use((c) => {
+  if (queueable(c) && (readOut().length || !navigator.onLine)) { c.adapter = async () => enqueue(c); if (navigator.onLine) setTimeout(flushOutbox, 0); }
+  return c;
+});
+api.interceptors.response.use((res) => {
+  if (res.config.method === "get" && res.data && typeof res.data === "object") for (const o of readOut()) if (o.method === "put" && o.url === res.config.url) Object.assign(res.data, o.data);
+  return res;
+}, (err) => (!err.response && err.config && queueable(err.config) ? enqueue(err.config) : Promise.reject(err)));
+
+let flushing = null;
+export function flushOutbox() {
+  if (flushing) return flushing;
+  flushing = (async () => {
+    let n = 0;
+    for (let q = readOut(), guard = 0; q.length && navigator.onLine && guard < 200; q = readOut(), guard++) {
+      const o = q[0];
+      try { await raw.request({ method: o.method, url: o.url, data: o.data }); }
+      catch (e) { console.warn("[outbox] flush failed", e?.message, e?.response?.status); if (!e.response || e.response.status >= 500) break; }
+      const now = readOut();
+      const i = now.findIndex((x) => x.id === o.id);
+      if (i >= 0 && now[i].v === o.v) now.splice(i, 1);
+      writeOut(now);
+      n += 1;
+    }
+    return n;
+  })().finally(() => { flushing = null; });
+  return flushing;
+}
 
 export function download(name, blob) {
   const a = document.createElement("a");
@@ -65,3 +111,4 @@ export async function runJob(path, body, { timeoutMs = 300000 } = {}) {
   }
   throw new Error("AI job timed out");
 }
+
