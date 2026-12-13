@@ -76,6 +76,9 @@ Private, single-user AI-powered coding practice IDE that complements the Scrimba
 - Harness: external http(s) resources that fail to load (e.g. Google Fonts while offline) are now a console warning instead of a runtime error, so tests stay correct offline.
 - Mascot celebration: Celebration overlay (confetti, a large party Sika in a gold medallion, "Pack master") appears when completing the last open level of a pack-* series. It closes on click, Esc or after 9 s, and confetti is off with reduced motion.
 
+## Iteration 9 (2026-12-13)
+- Visual example per exercise: clicking a card (or Start) opens StartDialog with a live, interactive example of the finished result (iframe of /api/assignments/:id/reference, scaled to fit; 1100 px wide on desktop, 420 px on phones; "Larger" toggle on desktop). Console/logic exercises without a visual reference show an "Example behaviour" console card built from their requirements. Works offline too (cached reference).
+
 ## Backlog
 - P0: Expand seeded content toward 40 HTML / 60 CSS / 100 JS / 30 combined assignments, including levels 4–5.
 - P1: Clear an attempt's completed status when its code later fails tests; check completion against saved code; more advanced concept detection in the generator; stricter numeric tolerance; prevent overwriting files when renaming a folder.

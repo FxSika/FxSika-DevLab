@@ -40,7 +40,7 @@ function ConceptFilter({ catalog, value, onChange }) {
 
 function Card({ a, locked, missing, last, onStart, onContinue }) {
   return (
-    <article className={`tech-${a.technology} relative rounded-xl border bg-card overflow-hidden card-hover flex flex-col`} data-testid={`challenge-row-${a.id}`}>
+    <article className={`tech-${a.technology} relative rounded-xl border bg-card overflow-hidden card-hover flex flex-col cursor-pointer`} onClick={onStart} title="Click to see the example and start" data-testid={`challenge-row-${a.id}`}>
       <div className="tech-bar h-1" />
       <div className="p-4 flex-1 flex flex-col">
         <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
@@ -56,7 +56,7 @@ function Card({ a, locked, missing, last, onStart, onContinue }) {
         <p className="text-[11px] text-muted-foreground mt-2 truncate">{a.module} → {a.topic}</p>
         {locked && <p className="st-warn text-[11px] mt-1 flex items-center gap-1" title={missing}><Lock size={11} />stretch: needs {missing}</p>}
         <div className="flex-1" />
-        <div className="flex gap-1.5 mt-3">
+        <div className="flex gap-1.5 mt-3" onClick={(e) => e.stopPropagation()}>
           <button className="flex-1 h-8 rounded-lg bg-primary text-primary-foreground font-semibold text-[12.5px] inline-flex items-center justify-center gap-1.5 hover:opacity-90 transition-opacity" onClick={onStart} data-testid={`start-${a.id}`}><Play size={13} />{last ? "New attempt" : "Start"}</button>
           {last && <button className="h-8 px-3 rounded-lg border text-[12.5px] inline-flex items-center gap-1.5 hover:bg-accent" onClick={onContinue} data-testid={`continue-${a.id}`}><RotateCcw size={13} />Continue</button>}
         </div>
