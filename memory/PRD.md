@@ -54,6 +54,11 @@ Private, single-user AI-powered coding practice IDE that complements the Scrimba
 - Courtside Pro (Level 5, version 2): statistics per team (1PT/2PT/3PT, corrected by undo), JSON export into #export-el plus a file download, keyboard shortcuts A/L (fouls), X (possession), R (shot clock reset), NEW GAME keeps the configured quarter length, scores announced via aria-live. 14 tests.
 - The preview sandbox now allows downloads, and the harness no longer intercepts blob:, data: or download links.
 
+## Iteration 5 (2026-12-13)
+- Background packs: the pack queue lives in PractiseProvider (wraps the Shell) and is saved in localStorage (fx:packs). The dialog can be closed, building continues across pages, and after a reload an interrupted level restarts. A progress badge (n/5) shows in the activity bar, or as a floating pill on mobile; clicking it opens the pack dialog. A toast appears when a pack finishes. Building runs in the browser, so the app tab must stay open.
+- Pack overview: Challenges has a "Topic packs" section with one row per series pack-*: name, date, a completed/5 progress bar, and 5 level slots (status icon, title; clicking opens StartDialog). Packs still building show live slot states.
+- Restart support: restarting from My Attempts and from the Workspace Restart button keeps the attempt's support mode and its no-hints setting.
+
 ## Backlog
 - P0: Expand seeded content toward 40 HTML / 60 CSS / 100 JS / 30 combined assignments, including levels 4–5.
 - P1: Clear an attempt's completed status when its code later fails tests; check completion against saved code; more advanced concept detection in the generator; stricter numeric tolerance; prevent overwriting files when renaming a folder.

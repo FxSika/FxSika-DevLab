@@ -238,8 +238,8 @@ export default function Workspace() {
     catch (e) { toast.error(errMsg(e)); }
   };
   const restart = async () => {
-    if (!window.confirm("Start a fresh attempt with the original starter files? This attempt stays saved in My Attempts.")) return;
-    const { data } = await api.post("/attempts", { assignment_id: asg.id });
+    if (!window.confirm(`Start a fresh attempt with the same support mode (${SUPPORT[attempt.support]?.label || "Guided"})? This attempt stays saved in My Attempts.`)) return;
+    const { data } = await api.post("/attempts", { assignment_id: asg.id, support: attempt.support || "guided", no_hints: !!attempt.no_hints });
     nav(`/workspace/${data.id}`);
   };
   const toggle = (ref) => { const p = ref.current; if (!p) return; p.isCollapsed() ? p.expand() : p.collapse(); };

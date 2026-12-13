@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Search, Lock, Play, RotateCcw, Sparkles, SlidersHorizontal, Clock, Flame, CheckCircle2, Eye, Brain } from "lucide-react";
+import { Search, Lock, Play, RotateCcw, Sparkles, SlidersHorizontal, Clock, Flame, CheckCircle2, Eye, Brain, Layers, Loader2, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { api, errMsg } from "@/lib/api";
 import { useSettings } from "@/lib/settings";
 import { TECH, LEVELS } from "@/components/common";
 import { Bubble, say } from "@/components/Mascot";
 import StartDialog from "@/components/StartDialog";
-import { usePractise } from "@/components/Practise";
+import { usePractise, usePacks, conceptOfSeries } from "@/components/Practise";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Checkbox } from "@/components/ui/checkbox";
 
@@ -64,6 +64,33 @@ function Card({ a, locked, missing, last, onStart, onContinue }) {
   );
 }
 
+function PackRow({ pack, onSlot, onOpen }) {
+  const done = pack.slots.filter((s) => s.a?.progress === "completed").length;
+  return (
+    <article className="rounded-xl border bg-card p-3 sm:p-4" data-testid={`pack-row-${pack.series}`}>
+      <div className="flex items-center gap-2 flex-wrap">
+        <Layers size={15} className="text-primary" />
+        <button className="font-display font-semibold hover:text-primary text-left" onClick={onOpen} data-testid={`pack-title-${pack.series}`}>{pack.name}</button>
+        {pack.building && <span className="text-[11px] text-primary inline-flex items-center gap-1"><Loader2 size={11} className="animate-spin" />building</span>}
+        <span className="text-[11px] text-muted-foreground">{pack.date}</span>
+        <span className="ml-auto text-[12px] text-muted-foreground" data-testid={`pack-progress-${pack.series}`}>{done}/5 completed</span>
+      </div>
+      <div className="h-1.5 rounded-full bg-muted mt-2 overflow-hidden"><div className="h-full bg-primary transition-[width] duration-500" style={{ width: `${done * 20}%` }} /></div>
+      <div className="grid grid-cols-5 gap-1.5 mt-3">
+        {pack.slots.map(({ level, a, status }) => {
+          const icon = a?.progress === "completed" ? <CheckCircle2 size={13} className="st-passed" /> : a?.progress === "in_progress" ? <RotateCcw size={12} className="st-warn" /> : status === "running" ? <Loader2 size={12} className="animate-spin text-primary" /> : status === "failed" ? <XCircle size={12} className="st-failed" /> : a ? <Play size={12} /> : null;
+          return (
+            <button key={level} disabled={!a} onClick={() => onSlot(a)} title={a?.title || (status === "running" ? "Building…" : status === "failed" ? "Could not be validated" : "Not built yet")} className={`lvl-${level} rounded-lg border px-2 py-1.5 text-left min-w-0 hover:bg-accent disabled:opacity-50 disabled:hover:bg-transparent transition-colors`} data-testid={`pack-slot-${pack.series}-${level}`}>
+              <span className="flex items-center gap-1"><span className="lvl-chip rounded-full px-1.5 text-[10px] font-bold">L{level}</span>{icon}</span>
+              <span className="hidden sm:block text-[11.5px] truncate mt-1">{a?.title || (status === "running" ? "Building…" : status === "failed" ? "Failed" : "—")}</span>
+            </button>
+          );
+        })}
+      </div>
+    </article>
+  );
+}
+
 export default function Challenges() {
   const nav = useNavigate();
   const [params] = useSearchParams();
@@ -77,6 +104,20 @@ export default function Challenges() {
   const set = (k) => (e) => setF((s) => ({ ...s, [k]: e?.target ? (e.target.type === "checkbox" ? e.target.checked : e.target.value) : e }));
   const L = say(settings.language);
   const practise = usePractise();
+  const { packs: live } = usePacks();
+  const packRows = useMemo(() => {
+    const m = {};
+    for (const a of items) if (a.series?.startsWith("pack-")) (m[a.series] ||= []).push(a);
+    for (const p of live) m[p.series] ||= [];
+    return Object.entries(m).map(([series, list]) => {
+      const lp = live.find((p) => p.series === series);
+      const concept = lp?.concept || conceptOfSeries(series);
+      return { series, concept, name: `Topic pack · ${lp?.name || nameOf(concept)}`, date: new Date(parseInt(series.split("-").pop(), 36)).toLocaleDateString(undefined, { day: "numeric", month: "short" }), building: lp?.levels.some((l) => l.status === "pending" || l.status === "running"),
+        slots: [1, 2, 3, 4, 5].map((level) => { const lv = lp?.levels.find((l) => l.level === level); return { level, status: lv?.status, a: list.find((a) => a.difficulty === level) || (lv?.id && list.find((a) => a.id === lv.id)) }; }) };
+    }).filter((p) => !f.q || p.name.toLowerCase().includes(f.q.toLowerCase())).sort((x, y) => y.series.localeCompare(x.series));
+  }, [items, live, f.q, nameOf]);
+  const liveDone = live.map((p) => p.levels.filter((l) => l.status === "done").length).join();
+  useEffect(() => { if (liveDone) api.get("/assignments").then((a) => setItems(a.data)).catch(() => {}); }, [liveDone]);
 
   useEffect(() => {
     Promise.all([api.get("/assignments"), api.get("/attempts"), api.get("/progress")]).then(([a, b, p]) => { setItems(a.data); setAttempts(b.data); setProg(p.data); }).catch((e) => toast.error(errMsg(e)));
@@ -143,6 +184,18 @@ export default function Challenges() {
           </div>
         </div>
 
+        {packRows.length > 0 && (
+          <section className="mt-6" data-testid="packs-section">
+            <div className="flex items-baseline gap-3 flex-wrap mb-3">
+              <span className="rounded-full px-2.5 h-6 inline-flex items-center text-[12px] font-bold bg-primary/15 text-primary">Packs</span>
+              <h2 className="font-display text-lg">Topic packs</h2>
+              <span className="text-muted-foreground text-[12px]">One topic, five steps: from Guided level 1 to an instructions-only professional brief.</span>
+            </div>
+            <div className="grid gap-3 lg:grid-cols-2">
+              {packRows.map((p) => <PackRow key={p.series} pack={p} onSlot={(a) => setPicking(a)} onOpen={() => practise(p.concept)} />)}
+            </div>
+          </section>
+        )}
         {[1, 2, 3, 4, 5].map((lvl) => {
           const list = rows.filter((a) => a.difficulty === lvl);
           if (!list.length) return null;

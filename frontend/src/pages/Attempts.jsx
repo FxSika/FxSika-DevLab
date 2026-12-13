@@ -15,7 +15,7 @@ export default function Attempts() {
   useEffect(() => { load(); }, [archived]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const fresh = async (r, noHints) => {
-    try { const { data } = await api.post("/attempts", { assignment_id: r.assignment_id, no_hints: noHints }); nav(`/workspace/${data.id}`); }
+    try { const { data } = await api.post("/attempts", { assignment_id: r.assignment_id, no_hints: noHints, support: r.support || "guided" }); nav(`/workspace/${data.id}`); }
     catch (e) { toast.error(errMsg(e)); }
   };
   const zip = async (r) => { const { data } = await api.get(`/attempts/${r.id}`); await exportZip(r.title.toLowerCase().replace(/[^a-z0-9]+/g, "-"), data.files, data.assets); };
@@ -54,7 +54,7 @@ export default function Attempts() {
                   <td className="text-muted-foreground">{new Date(r.updated_at).toLocaleString()}</td>
                   <td className="pr-6 text-right whitespace-nowrap">
                     <button className="tbtn" onClick={() => nav(`/workspace/${r.id}`)} data-testid={`open-attempt-${r.id}`}><FolderOpen size={13} />{r.status === "completed" ? "Reopen" : "Continue"}</button>
-                    <button className="tbtn" title="Restart with fresh starter files" onClick={() => fresh(r, false)} data-testid={`restart-attempt-${r.id}`}><RotateCcw size={13} /></button>
+                    <button className="tbtn" title="Restart with the same support mode" onClick={() => fresh(r, !!r.no_hints)} data-testid={`restart-attempt-${r.id}`}><RotateCcw size={13} /></button>
                     <button className="tbtn" title="Repeat without hints" onClick={() => fresh(r, true)} data-testid={`repeat-nohints-${r.id}`}><EyeOff size={13} /></button>
                     <button className="tbtn" title="Export ZIP" onClick={() => zip(r)} data-testid={`zip-attempt-${r.id}`}><FileArchive size={13} /></button>
                     <button className="tbtn" title={archived ? "Unarchive" : "Archive"} onClick={() => arch(r)} data-testid={`archive-attempt-${r.id}`}>{archived ? <ArchiveRestore size={13} /> : <Archive size={13} />}</button>
