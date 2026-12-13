@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
-import { ChevronLeft, CheckCheck, Play, FileArchive, RotateCcw, PanelLeft, PanelRight, PanelBottom, Maximize2, Minimize2, Expand, Loader2, Check, Circle, AlertTriangle, LayoutTemplate } from "lucide-react";
+import { ChevronLeft, CheckCheck, Play, FileArchive, RotateCcw, PanelLeft, PanelRight, PanelBottom, Maximize2, Minimize2, Expand, Loader2, Check, Circle, AlertTriangle, LayoutTemplate, BookOpen, FolderTree, Code2, Eye, FlaskConical } from "lucide-react";
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/ui/resizable";
 import { api, errMsg, download, exportZip, importZip, uploadAsset, runJob } from "@/lib/api";
 import { isText } from "@/lib/bundler";
@@ -14,6 +14,9 @@ import PreviewPane from "@/components/ide/PreviewPane";
 import BottomPanel from "@/components/ide/BottomPanel";
 import BriefPanel from "@/components/ide/BriefPanel";
 import SolutionDialog from "@/components/ide/SolutionDialog";
+import Mascot from "@/components/Mascot";
+import { SUPPORT } from "@/components/StartDialog";
+import { useIsMobile } from "@/lib/useIsMobile";
 
 const slugify = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 const SAVE = { saved: [Check, "Saved", "st-passed"], dirty: [Circle, "Unsaved", "st-warn"], saving: [Loader2, "Saving…", "text-muted-foreground"], error: [AlertTriangle, "Save failed – retrying", "st-failed"] };
@@ -44,6 +47,8 @@ export default function Workspace() {
   const [designOk, setDesignOk] = useState(false);
   const [solution, setSolution] = useState(null);
   const [maxed, setMaxed] = useState(null);
+  const mobile = useIsMobile();
+  const [mTab, setMTab] = useState("brief");
   const monacoRef = useRef(null);
   const hRef = useRef(); const vRef = useRef(); const leftRef = useRef(); const rightRef = useRef(); const bottomRef = useRef();
   const prevLayout = useRef(null);
@@ -243,6 +248,7 @@ export default function Workspace() {
       setMaxed(null);
       if (maxed === which) return;
     }
+    if (!hRef.current || !vRef.current) return;
     prevLayout.current = { h: hRef.current.getLayout(), v: vRef.current.getLayout() };
     if (which === "editor") { hRef.current.setLayout([0, 100, 0]); vRef.current.setLayout([100, 0]); }
     if (which === "preview") hRef.current.setLayout([0, 0, 100]);
@@ -256,19 +262,71 @@ export default function Workspace() {
     setTimeout(() => { const ed = monacoRef.current?.editor.getEditors()[0]; if (ed && p.line) { ed.revealLineInCenter(p.line); ed.setPosition({ lineNumber: p.line, column: p.col || 1 }); ed.focus(); } }, 80);
   };
 
-  if (!asg || !attempt) return <div className="h-full grid place-items-center text-muted-foreground mono" data-testid="workspace-loading">opening workspace…</div>;
+  if (!asg || !attempt) return <div className="h-full grid place-items-center" data-testid="workspace-loading"><Mascot mood="thinking" size={60} bounce /></div>;
   const [SI, SL, SC] = SAVE[save];
   const stale = results.hash && results.hash !== hash;
 
+  const briefEl = <BriefPanel a={asg} attempt={attempt} results={{ ...results, stale }} shownHints={shownHints} setShownHints={(n) => { setShownHints(n); api.put(`/attempts/${attemptId}`, { hints_used: Math.max(n, attempt.hints_used || 0) }).catch(() => {}); }}
+    onAIHint={(lvl) => requestAI("hint", { hintLevel: lvl })} onReveal={reveal} onComplete={complete} designOk={designOk} setDesignOk={setDesignOk} />;
+  const explorerEl = <FileExplorer files={files} assets={assets} active={active} onOpen={(p) => { open(p); if (mobile) setMTab("code"); }} onCreate={create} onRename={rename} onDelete={remove} onDownload={downloadFile} onUpload={upload} onImport={importProject} />;
+  const editorEl = <EditorArea files={files} assets={assets} tabs={tabs} active={active} setActive={setActive} closeTab={closeTab} onChange={onChange} settings={settings}
+    onFontSize={(d) => update({ font_size: Math.max(10, Math.min(28, settings.font_size + d)) })} onSave={doSave} onDownload={downloadFile} runtimeErrors={problems} monacoRef={monacoRef}
+    onFullscreen={() => (document.fullscreenElement ? document.exitFullscreen() : document.getElementById("ws-root").requestFullscreen())} />;
+  const bottomEl = <BottomPanel tab={bottomTab} setTab={setBottomTab} logs={logs} clearLogs={() => setLogs([])} problems={problems} onJump={(p) => { jump(p); if (mobile) setMTab("code"); }} results={results} requirements={asg.requirements}
+    currentHash={hash} onCheck={runChecks} ai={ai} onAI={(m, q) => requestAI(m, { question: q })} aiAuto={settings.ai_auto} setAiAuto={(v) => update({ ai_auto: v })} />;
+  const previewEl = <PreviewPane assignment={asg} files={files} assets={assets} nonce={nonce} page={page} setPage={(p) => { setPage(p); runPreview(); }} storage={storage} autoRun={autoRun} setAutoRun={setAutoRun}
+    onRun={runPreview} onReset={() => { setStorage({}); sessionStorage.removeItem(`fx:store:${attemptId}`); setPage("index.html"); runPreview(); }}
+    onConsole={(l) => setLogs((s) => [...s.slice(-499), l])} onError={(e) => { setRuntime((s) => [...s.slice(-49), e]); setLogs((s) => [...s.slice(-499), { level: "error", text: `${e.message}${e.file ? `  (${e.file}${e.line ? ":" + e.line : ""})` : ""}` }]); }}
+    onStorage={(d) => { setStorage(d); sessionStorage.setItem(`fx:store:${attemptId}`, JSON.stringify(d)); }} />;
+  const sum = results.summary && !stale ? results.summary : null;
+  const checkBtn = (
+    <button className={`tbtn ${sum ? (sum.failed ? "" : "st-passed") : "text-primary"}`} onClick={() => { setBottomTab("tests"); if (mobile) setMTab("tests"); runChecks(); }} data-testid="toolbar-check-btn">
+      {results.running ? <Loader2 size={13} className="animate-spin" /> : <CheckCheck size={13} />}<span className={mobile ? "hidden" : ""}>Check solution</span>{sum ? ` ${sum.passed}/${sum.total}` : ""}
+    </button>
+  );
+
+  if (mobile) {
+    const MT = [["brief", "Brief", BookOpen], ["files", "Files", FolderTree], ["code", "Code", Code2], ["preview", "Preview", Eye], ["tests", "Tests & AI", FlaskConical]];
+    return (
+      <div id="ws-root" className="h-full flex flex-col bg-background" data-testid="workspace">
+        <div className="flex items-center gap-1 h-11 px-1.5 border-b" style={{ background: "hsl(var(--panel-2))" }}>
+          <button className="tbtn" onClick={() => nav("/challenges")} data-testid="ws-back-btn"><ChevronLeft size={16} /></button>
+          <Mascot mood={sum ? (sum.failed ? (sum.passed ? "idle" : "sad") : "party") : "idle"} size={26} />
+          <span className="font-display font-semibold text-[13.5px] truncate flex-1">{asg.title}</span>
+          <span className={SC} title={SL} data-testid="save-indicator"><SI size={13} className={save === "saving" ? "animate-spin" : ""} /></span>
+          {checkBtn}
+          <button className="tbtn px-1.5" onClick={() => exportZip(slugify(asg.title), files, assets)} data-testid="export-zip-btn"><FileArchive size={15} /></button>
+        </div>
+        <div className="flex border-b overflow-x-auto" data-testid="mobile-ws-tabs">
+          {MT.map(([k, l, I]) => (
+            <button key={k} onClick={() => setMTab(k)} data-testid={`mtab-${k}`} className={`flex-1 min-w-[64px] h-10 inline-flex flex-col items-center justify-center text-[10.5px] border-b-2 ${mTab === k ? "border-primary text-foreground" : "border-transparent text-muted-foreground"}`}>
+              <I size={15} />{l}
+            </button>
+          ))}
+        </div>
+        <div className="flex-1 min-h-0">
+          {mTab === "brief" && briefEl}
+          {mTab === "files" && explorerEl}
+          {mTab === "code" && editorEl}
+          {mTab === "preview" && previewEl}
+          {mTab === "tests" && bottomEl}
+        </div>
+        <SolutionDialog open={!!solution} onOpenChange={(o) => !o && setSolution(null)} solution={solution} files={files} theme={settings.theme}
+          onApply={(p, c) => { if (window.confirm(`Replace your ${p} with the solution version?`)) { setFiles((f) => ({ ...f, [p]: c })); toast.success(`Applied ${p}`); } }} />
+      </div>
+    );
+  }
+
   return (
     <div id="ws-root" className="h-full flex flex-col bg-background" data-testid="workspace">
-      <div className="flex items-center gap-1 h-9 px-2 border-b" style={{ background: "hsl(var(--panel-2))" }}>
+      <div className="flex items-center gap-1 h-10 px-2 border-b" style={{ background: "hsl(var(--panel-2))" }}>
         <button className="tbtn" onClick={() => nav("/challenges")} data-testid="ws-back-btn"><ChevronLeft size={14} /></button>
-        <span className="font-semibold text-[13px] truncate max-w-[280px]">{asg.title}</span>
-        <span className="text-muted-foreground text-[12px]">· {attempt.name}</span>
+        <Mascot mood={sum ? (sum.failed ? (sum.passed ? "idle" : "sad") : "party") : "idle"} size={26} bounce={!!sum && !sum.failed} />
+        <span className="font-display font-semibold text-[14px] truncate max-w-[300px]">{asg.title}</span>
+        <span className="text-muted-foreground text-[12px]">· {attempt.name}{attempt.support ? ` · ${SUPPORT[attempt.support]?.label}` : ""}</span>
         <span className={`flex items-center gap-1 text-[11px] ml-2 ${SC}`} data-testid="save-indicator"><SI size={12} className={save === "saving" ? "animate-spin" : ""} />{SL}</span>
         <div className="flex-1" />
-        <button className="tbtn text-primary" onClick={() => { setBottomTab("tests"); runChecks(); }} data-testid="toolbar-check-btn">{results.running ? <Loader2 size={13} className="animate-spin" /> : <CheckCheck size={13} />}Check solution{results.summary && !stale ? ` · ${results.summary.passed}/${results.summary.total}` : ""}</button>
+        {checkBtn}
         <button className="tbtn" onClick={runPreview} data-testid="toolbar-run-btn"><Play size={13} />Run</button>
         <button className="tbtn" onClick={() => exportZip(slugify(asg.title), files, assets)} data-testid="export-zip-btn"><FileArchive size={13} />Export ZIP</button>
         <button className="tbtn" onClick={restart} data-testid="restart-btn"><RotateCcw size={13} />Restart</button>
@@ -285,38 +343,21 @@ export default function Workspace() {
         <ResizablePanelGroup direction="horizontal" autoSaveId="fx-ws-h" ref={hRef}>
           <ResizablePanel ref={leftRef} defaultSize={22} minSize={12} collapsible collapsedSize={0} order={1}>
             <ResizablePanelGroup direction="vertical" autoSaveId="fx-ws-left">
-              <ResizablePanel defaultSize={64} minSize={15}>
-                <BriefPanel a={asg} attempt={attempt} results={{ ...results, stale }} shownHints={shownHints} setShownHints={(n) => { setShownHints(n); api.put(`/attempts/${attemptId}`, { hints_used: Math.max(n, attempt.hints_used || 0) }).catch(() => {}); }}
-                  onAIHint={(lvl) => requestAI("hint", { hintLevel: lvl })} onReveal={reveal} onComplete={complete} designOk={designOk} setDesignOk={setDesignOk} />
-              </ResizablePanel>
+              <ResizablePanel defaultSize={64} minSize={15}>{briefEl}</ResizablePanel>
               <ResizableHandle />
-              <ResizablePanel defaultSize={36} minSize={10}>
-                <FileExplorer files={files} assets={assets} active={active} onOpen={open} onCreate={create} onRename={rename} onDelete={remove} onDownload={downloadFile} onUpload={upload} onImport={importProject} />
-              </ResizablePanel>
+              <ResizablePanel defaultSize={36} minSize={10}>{explorerEl}</ResizablePanel>
             </ResizablePanelGroup>
           </ResizablePanel>
           <ResizableHandle />
           <ResizablePanel defaultSize={46} minSize={0} order={2}>
             <ResizablePanelGroup direction="vertical" autoSaveId="fx-ws-center" ref={vRef}>
-              <ResizablePanel defaultSize={64} minSize={0}>
-                <EditorArea files={files} assets={assets} tabs={tabs} active={active} setActive={setActive} closeTab={closeTab} onChange={onChange} settings={settings}
-                  onFontSize={(d) => update({ font_size: Math.max(10, Math.min(28, settings.font_size + d)) })} onSave={doSave} onDownload={downloadFile} runtimeErrors={problems} monacoRef={monacoRef}
-                  onFullscreen={() => (document.fullscreenElement ? document.exitFullscreen() : document.getElementById("ws-root").requestFullscreen())} />
-              </ResizablePanel>
+              <ResizablePanel defaultSize={64} minSize={0}>{editorEl}</ResizablePanel>
               <ResizableHandle />
-              <ResizablePanel ref={bottomRef} defaultSize={36} minSize={0} collapsible collapsedSize={0}>
-                <BottomPanel tab={bottomTab} setTab={setBottomTab} logs={logs} clearLogs={() => setLogs([])} problems={problems} onJump={jump} results={results} requirements={asg.requirements}
-                  currentHash={hash} onCheck={runChecks} ai={ai} onAI={(m, q) => requestAI(m, { question: q })} aiAuto={settings.ai_auto} setAiAuto={(v) => update({ ai_auto: v })} />
-              </ResizablePanel>
+              <ResizablePanel ref={bottomRef} defaultSize={36} minSize={0} collapsible collapsedSize={0}>{bottomEl}</ResizablePanel>
             </ResizablePanelGroup>
           </ResizablePanel>
           <ResizableHandle />
-          <ResizablePanel ref={rightRef} defaultSize={32} minSize={0} collapsible collapsedSize={0} order={3}>
-            <PreviewPane assignment={asg} files={files} assets={assets} nonce={nonce} page={page} setPage={(p) => { setPage(p); runPreview(); }} storage={storage} autoRun={autoRun} setAutoRun={setAutoRun}
-              onRun={runPreview} onReset={() => { setStorage({}); sessionStorage.removeItem(`fx:store:${attemptId}`); setPage("index.html"); runPreview(); }}
-              onConsole={(l) => setLogs((s) => [...s.slice(-499), l])} onError={(e) => { setRuntime((s) => [...s.slice(-49), e]); setLogs((s) => [...s.slice(-499), { level: "error", text: `${e.message}${e.file ? `  (${e.file}${e.line ? ":" + e.line : ""})` : ""}` }]); }}
-              onStorage={(d) => { setStorage(d); sessionStorage.setItem(`fx:store:${attemptId}`, JSON.stringify(d)); }} />
-          </ResizablePanel>
+          <ResizablePanel ref={rightRef} defaultSize={32} minSize={0} collapsible collapsedSize={0} order={3}>{previewEl}</ResizablePanel>
         </ResizablePanelGroup>
       </div>
       <SolutionDialog open={!!solution} onOpenChange={(o) => !o && setSolution(null)} solution={solution} files={files} theme={settings.theme}

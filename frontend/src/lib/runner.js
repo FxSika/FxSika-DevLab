@@ -63,7 +63,7 @@ export function summarize(tests, requirements = []) {
   return { total: tests.length, passed, failed: tests.length - passed, reqStatus, mandatoryOk };
 }
 
-const KNOWN_OPS = ["click", "input", "wait", "number", "text", "exists", "attr", "style", "sameRow", "leftOf", "centered", "differs", "rule", "global", "call", "callsDiffer", "console", "noErrors", "page", "loaded"];
+const KNOWN_OPS = ["click", "input", "wait", "number", "text", "exists", "attr", "style", "sameRow", "leftOf", "centered", "differs", "rule", "global", "call", "callsDiffer", "console", "noErrors", "page", "loaded", "key", "storage"];
 
 export function validateTestDefs(tests) {
   const problems = [];

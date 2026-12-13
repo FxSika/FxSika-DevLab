@@ -47,7 +47,7 @@ function Knowledge() {
       <p className="text-[12px] text-muted-foreground mb-4 max-w-3xl">Generated assignments, hints and AI reviews only use concepts marked <b>Available</b> or <b>Studying</b>. Source labels: “Scrimba (public syllabus)” = topic seen on Scrimba’s public Learn JavaScript page; “your curriculum list” = from your own list, not verified against Scrimba; “beyond Scrimba” = professional extension.</p>
       {Object.entries(groups).map(([mod, list]) => (
         <div key={mod} className="mb-4 border rounded" data-testid={`module-${mod}`}>
-          <div className="flex items-center gap-2 px-3 h-9 border-b" style={{ background: "hsl(var(--panel-2))" }}>
+          <div className="flex flex-wrap items-center gap-2 px-3 min-h-9 py-1 border-b" style={{ background: "hsl(var(--panel-2))" }}>
             <span className="font-semibold text-[12.5px]">{mod}</span>
             <span className={`text-[11px] ${SRC[list[0].source]?.[1]}`}>{SRC[list[0].source]?.[0]}</span>
             <div className="ml-auto flex gap-1">{STATES.map(([k, l]) => <button key={k} className="tbtn h-6" onClick={() => setMany(list.map((c) => c.id), k)} data-testid={`module-set-${k}-${mod}`}>all {l.toLowerCase()}</button>)}</div>
@@ -62,7 +62,7 @@ function Knowledge() {
           </div>
         </div>
       ))}
-      <div className="flex items-center gap-2 mt-2" data-testid="custom-concept-form">
+      <div className="flex flex-wrap items-center gap-2 mt-2" data-testid="custom-concept-form">
         <span className="text-[12px] text-muted-foreground">Add missing topic to {TECH[tech]}:</span>
         <input className={INP} placeholder="Module" value={nc.module} onChange={(e) => setNc({ ...nc, module: e.target.value })} data-testid="custom-module-input" />
         <input className={INP} placeholder="Topic name" value={nc.name} onChange={(e) => setNc({ ...nc, name: e.target.value })} data-testid="custom-name-input" />
@@ -74,8 +74,8 @@ function Knowledge() {
 
 function Row({ label, children, help }) {
   return (
-    <div className="flex items-center gap-4 py-2 border-b border-border/50">
-      <div className="w-64"><div className="text-[12.5px]">{label}</div>{help && <div className="text-[11px] text-muted-foreground">{help}</div>}</div>
+    <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-4 py-2 border-b border-border/50">
+      <div className="sm:w-64"><div className="text-[12.5px]">{label}</div>{help && <div className="text-[11px] text-muted-foreground">{help}</div>}</div>
       <div>{children}</div>
     </div>
   );
@@ -113,15 +113,15 @@ export default function Settings() {
   const [tab, setTab] = useState("knowledge");
   return (
     <div className="h-full flex flex-col" data-testid="settings-page">
-      <header className="px-6 pt-5 pb-0 border-b">
-        <h1 className="text-lg font-semibold mb-3">Settings</h1>
+      <header className="px-4 sm:px-6 pt-5 pb-0 border-b">
+        <h1 className="font-display text-2xl mb-3">Settings</h1>
         <div className="flex gap-1">
           {[["knowledge", "Knowledge"], ["prefs", "Editor, language & AI"]].map(([k, l]) => (
             <button key={k} onClick={() => setTab(k)} className={`px-3 h-8 text-[12.5px] border-b-2 ${tab === k ? "border-primary text-foreground" : "border-transparent text-muted-foreground"}`} data-testid={`settings-tab-${k}`}>{l}</button>
           ))}
         </div>
       </header>
-      <div className="flex-1 overflow-auto px-6 py-4">{tab === "knowledge" ? <Knowledge /> : <Preferences />}</div>
+      <div className="flex-1 overflow-auto px-4 sm:px-6 py-4">{tab === "knowledge" ? <Knowledge /> : <Preferences />}</div>
     </div>
   );
 }

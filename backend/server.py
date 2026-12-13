@@ -85,6 +85,7 @@ def get_object(path):
 class AttemptCreate(BaseModel):
     assignment_id: str
     no_hints: bool = False
+    support: str = "guided"
 
 
 class AttemptUpdate(BaseModel):
@@ -272,13 +273,54 @@ async def reveal(atid: str):
     return {"files": a["solution_files"]}
 
 
+def strip_comments(path, code):
+    if path.endswith(".js"):
+        code = "\n".join(l for l in code.split("\n") if not l.strip().startswith("//"))
+    elif path.endswith(".css"):
+        code = re.sub(r"/\*.*?\*/", "", code, flags=re.S)
+    elif path.endswith(".html"):
+        code = re.sub(r"\s*<!--.*?-->", "", code, flags=re.S)
+    return re.sub(r"\n{3,}", "\n\n", code).lstrip("\n")
+
+
+BOILERPLATE = """<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{title}</title>
+    <link rel="stylesheet" href="index.css">
+</head>
+<body>
+
+{script}</body>
+</html>
+"""
+
+
+def files_for_support(a, support):
+    starter = a["starter_files"]
+    if support == "starter":
+        return {p: strip_comments(p, c) if isinstance(c, str) else c for p, c in starter.items()}
+    if support == "instructions":
+        sol = set(a.get("solution_files", {})) | set(starter)
+        out = {p: c for p, c in starter.items() if p.startswith("assets/")}
+        out["index.html"] = BOILERPLATE.format(title=a["title"], script='    <script src="index.js"></script>\n' if "index.js" in sol else "")
+        out["index.css"] = ""
+        if "index.js" in sol:
+            out["index.js"] = ""
+        return out
+    return starter
+
+
 @api.post("/attempts")
 async def create_attempt(body: AttemptCreate):
-    a = await assignment_or_404(body.assignment_id)
+    a = await assignment_or_404(body.assignment_id, full=True)
+    support = body.support if body.support in ("guided", "starter", "instructions") else "guided"
     n = await db.attempts.count_documents({"assignment_id": a["id"]})
-    doc = {"id": str(uuid.uuid4()), "assignment_id": a["id"], "assignment_version": a["version"], "title": a["title"], "name": f"Attempt {n + 1}",
-           "files": a["starter_files"], "assets": {}, "status": "in_progress", "results": None, "hints_used": 0, "ai_feedback": [],
-           "checklist": {}, "solution_revealed": False, "no_hints": body.no_hints, "archived": False, "created_at": now(), "updated_at": now()}
+    doc = {"id": str(uuid.uuid4()), "assignment_id": a["id"], "assignment_version": a["version"], "title": a["title"], "name": f"Attempt {n + 1}", "support": support,
+           "files": files_for_support(a, support), "assets": {}, "status": "in_progress", "results": None, "hints_used": 0, "ai_feedback": [],
+           "checklist": {}, "solution_revealed": False, "no_hints": body.no_hints or support == "instructions", "archived": False, "created_at": now(), "updated_at": now()}
     await db.attempts.insert_one(dict(doc))
     return doc
 
@@ -303,6 +345,10 @@ async def update_attempt(atid: str, body: AttemptUpdate):
     if "files" in upd and sum(len(v) for v in upd["files"].values() if isinstance(v, str)) > 2_000_000:
         raise HTTPException(413, "Project too large")
     upd["updated_at"] = now()
+    if "results" in upd and any(t.get("mandatory", True) and t.get("status") != "passed" for t in upd["results"].get("tests", [])):
+        await db.attempts.update_one({"id": atid, "status": "completed"}, {"$set": {"status": "in_progress"}})
+    if "files" in upd:
+        await db.activity.update_one({"day": upd["updated_at"][:10]}, {"$inc": {"saves": 1}, "$addToSet": {"attempts": atid}}, upsert=True)
     r = await db.attempts.update_one({"id": atid}, {"$set": upd})
     if not r.matched_count:
         raise HTTPException(404, "Attempt not found")
@@ -320,6 +366,7 @@ async def complete_attempt(atid: str, body: CompleteReq):
     if a.get("design_mode") == "exact" and not body.design_confirmed:
         raise HTTPException(400, "Confirm the visual comparison with the reference first")
     await db.attempts.update_one({"id": atid}, {"$set": {"status": "completed", "completed_at": now(), "results": body.results, "updated_at": now()}})
+    await db.activity.update_one({"day": now()[:10]}, {"$inc": {"completed": 1}, "$addToSet": {"attempts": atid}}, upsert=True)
     return {"ok": True}
 
 
@@ -486,6 +533,46 @@ async def publish_draft(did: str, req: PublishReq):
 async def archive_assignment(aid: str):
     await db.assignments.update_one({"id": aid, "source": "generated"}, {"$set": {"archived": True}})
     return {"ok": True}
+
+
+@api.get("/progress")
+async def progress():
+    from datetime import timedelta
+    today = datetime.now(timezone.utc).date()
+    days = {d["day"]: d for d in await db.activity.find({}, {"_id": 0}).to_list(2000)}
+    streak, d = 0, today
+    if d.isoformat() not in days:
+        d -= timedelta(days=1)
+    while d.isoformat() in days:
+        streak += 1
+        d -= timedelta(days=1)
+    heat = [{"day": (today - timedelta(days=i)).isoformat(), "saves": days.get((today - timedelta(days=i)).isoformat(), {}).get("saves", 0),
+             "completed": days.get((today - timedelta(days=i)).isoformat(), {}).get("completed", 0)} for i in range(27, -1, -1)]
+    attempts = await db.attempts.find({"archived": {"$ne": True}}, {"_id": 0, "files": 0, "ai_feedback": 0, "assets": 0}).to_list(5000)
+    amap = {a["id"]: a for a in await db.assignments.find({}, {"_id": 0, "id": 1, "required_concepts": 1, "title": 1, "difficulty": 1}).to_list(5000)}
+    stats = {}
+    for at in attempts:
+        a = amap.get(at["assignment_id"])
+        if not a:
+            continue
+        tests = (at.get("results") or {}).get("tests") or []
+        struggled = at.get("solution_revealed") or (at.get("hints_used") or 0) >= 3 or (at["status"] != "completed" and any(t["status"] != "passed" for t in tests))
+        for c in a["required_concepts"]:
+            s = stats.setdefault(c, {"id": c, "attempts": 0, "completed": 0, "struggles": 0, "last": ""})
+            s["attempts"] += 1
+            s["completed"] += at["status"] == "completed"
+            s["struggles"] += bool(struggled)
+            s["last"] = max(s["last"], at["updated_at"])
+    cutoff = (today - timedelta(days=7)).isoformat()
+    for s in stats.values():
+        s["reasons"] = [r for r, ok in [("never completed", not s["completed"]), ("needed lots of help", s["struggles"] > s["completed"]), ("not practised for 7+ days", s["last"][:10] < cutoff)] if ok]
+    st = await get_settings()
+    enabled = enabled_ids(st)
+    practised = sorted(stats.values(), key=lambda x: x["last"], reverse=True)
+    return {"streak": streak, "active_days": len(days), "heat": heat, "total_attempts": len(attempts),
+            "completed": sum(1 for a in attempts if a["status"] == "completed"), "practised": practised,
+            "repeat": [s for s in practised if s["reasons"]], "untouched": [c for c in enabled if c not in stats and c.startswith("js:")][:24],
+            "names": dict(zip(list(stats) + enabled, concept_names(list(stats) + enabled)))}
 
 
 @api.get("/backup")

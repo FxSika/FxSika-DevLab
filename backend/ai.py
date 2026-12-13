@@ -97,7 +97,7 @@ Each test runs in a FRESH page load. Step ops:
 {"op":"sameRow","sel":"css matching >=2 elements"} | {"op":"leftOf","a":"css","b":"css","minGap":0} | {"op":"centered","sel":"css","axis":"x"}
 {"op":"rule","selector":".btn:hover","prop":"background"} (stylesheet contains that rule)
 {"op":"global","name":"count","equals":3} | {"op":"call","fn":"name","args":[],"equals":value} or "length":N
-{"op":"console","contains":"text"} | {"op":"noErrors"}
+{"op":"console","contains":"text"} | {"op":"noErrors"} | {"op":"key","key":"q"} (keydown+keyup on focused element/document) | {"op":"storage","key":"optional","contains":"text"} (localStorage)
 Use IDs that the instructions tell the learner to use. Test behaviour, never source text. Use several action sequences to defeat hardcoding."""
 
 GEN_SYSTEM = f"""You create original coding practice assignments for FxSika DevLab (vanilla HTML/CSS/JS). Never copy Scrimba content.

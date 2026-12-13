@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Terminal, AlertOctagon, FlaskConical, Bot, Trash2, Loader2, CheckCheck, Send } from "lucide-react";
 import { StatusIcon, STATUS } from "@/components/common";
 import Markdown from "@/components/Markdown";
+import Mascot from "@/components/Mascot";
 
 const LVL = { log: "text-foreground", info: "text-sky-400", warn: "st-warn", error: "st-failed" };
 
@@ -40,7 +41,7 @@ function TestRow({ t, i }) {
   const masked = t.hidden && t.status !== "passed";
   return (
     <div className="px-3 py-1.5 border-b border-border/40 fade-in" data-testid={`test-result-${t.id}`}>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
         <StatusIcon status={t.status} />
         <span className="font-medium">{masked ? `Hidden test ${i + 1} – checks an extra scenario` : t.name}</span>
         <span className={`text-[11px] st-${t.status}`} data-testid={`test-status-${t.id}`}>{STATUS[t.status]?.label}</span>
@@ -68,10 +69,11 @@ function TestsTab({ results, requirements, currentHash, onCheck }) {
   const stale = results.hash && results.hash !== currentHash;
   return (
     <div className="h-full flex flex-col">
-      <div className="flex items-center gap-3 px-2 h-8 border-b text-[12px]">
+      <div className="flex items-center gap-3 px-2 h-8 border-b text-[12px] overflow-x-auto whitespace-nowrap">
         <button className="tbtn h-6 text-primary" onClick={onCheck} disabled={results.running} data-testid="check-solution-btn">
           {results.running ? <Loader2 size={13} className="animate-spin" /> : <CheckCheck size={13} />}Check solution
         </button>
+        {s && <Mascot mood={s.failed ? (s.passed ? "idle" : "sad") : "party"} size={22} bounce={!s.failed} />}
         {s && <span data-testid="tests-summary" className="mono"><span className="st-passed">{s.passed}</span>/{s.total} passed · <span className="st-failed">{s.failed}</span> failing</span>}
         {stale && !results.running && <span className="st-warn text-[11px]" data-testid="tests-stale">results are for an older code version – re-running…</span>}
         {results.at && <span className="ml-auto text-[11px] text-muted-foreground mono">v{results.hash?.slice(0, 7)} · {new Date(results.at).toLocaleTimeString()}</span>}
@@ -97,12 +99,12 @@ function AITab({ ai, onAI, currentHash, aiAuto, setAiAuto }) {
   const [q, setQ] = useState("");
   return (
     <div className="h-full flex flex-col">
-      <div className="flex flex-wrap items-center gap-1 px-2 py-1 border-b">
+      <div className="flex items-center gap-1 px-2 py-1 border-b overflow-x-auto whitespace-nowrap">
         {ACTIONS.map(([m, l]) => <button key={m} className="tbtn h-6" disabled={ai.loading} onClick={() => onAI(m)} data-testid={`ai-${m}-btn`}>{l}</button>)}
         <label className="ml-auto flex items-center gap-1 text-[11px] text-muted-foreground"><input type="checkbox" checked={aiAuto} onChange={(e) => setAiAuto(e.target.checked)} data-testid="ai-auto-toggle" />auto-review after test changes</label>
       </div>
       <div className="flex-1 overflow-auto p-3 space-y-3 text-[12.5px]" data-testid="ai-feedback-list">
-        {ai.loading && <div className="flex items-center gap-2 text-muted-foreground" data-testid="ai-loading"><Loader2 size={13} className="animate-spin" />Analysing code version {currentHash.slice(0, 7)}…</div>}
+        {ai.loading && <div className="flex items-center gap-2 text-muted-foreground" data-testid="ai-loading"><Mascot mood="thinking" size={28} bounce /><Loader2 size={13} className="animate-spin" />Analysing code version {currentHash.slice(0, 7)}…</div>}
         {ai.error && <div className="st-failed border border-red-500/30 rounded p-2" data-testid="ai-error">AI unavailable: {ai.error}. Your IDE, preview and automated tests keep working.</div>}
         {ai.items.map((f, i) => (
           <div key={i} className={`border rounded p-3 fade-in ${f.code_hash !== currentHash ? "opacity-60" : ""}`} data-testid={`ai-feedback-${i}`}>

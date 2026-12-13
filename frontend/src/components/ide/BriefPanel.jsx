@@ -3,6 +3,8 @@ import { Lightbulb, Bot, KeyRound, Clock, CheckCircle2, Palette } from "lucide-r
 import { Level, StatusIcon, TECH, Tag, LEVELS } from "@/components/common";
 import Markdown from "@/components/Markdown";
 import { useSettings } from "@/lib/settings";
+import { Bubble, say } from "@/components/Mascot";
+import { SUPPORT } from "@/components/StartDialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 
 const Sec = ({ title, children, testid }) => (
@@ -50,6 +52,8 @@ export default function BriefPanel({ a, attempt, results, shownHints, setShownHi
   const { enabled, nameOf, settings } = useSettings();
   const s = results.summary;
   const hintsOff = settings.hints_disabled || attempt.no_hints;
+  const L = say(settings.language);
+  const hooks = [...new Set(a.tests.flatMap((t) => t.steps.flatMap((st) => [st.sel, st.a, st.b].filter(Boolean).join(" ").match(/[#.][a-zA-Z][\w-]*/g) || [])))];
   return (
     <div className="h-full overflow-auto text-[12.5px]" data-testid="brief-panel">
       <div className="px-3 pt-3 pb-2 border-b">
@@ -61,7 +65,13 @@ export default function BriefPanel({ a, attempt, results, shownHints, setShownHi
         <p className="mt-2 text-muted-foreground leading-relaxed">{a.description}</p>
         {a.objective && <p className="mt-1"><span className="text-muted-foreground">Goal: </span>{a.objective}</p>}
       </div>
+      {attempt.support && <div className="px-3 py-2 border-b text-[12px] flex items-center gap-2" data-testid="support-mode"><span className="text-muted-foreground">Support:</span><span className="font-medium text-primary">{SUPPORT[attempt.support]?.label}</span><span className="text-muted-foreground truncate">{SUPPORT[attempt.support]?.desc}</span></div>}
       <Sec title="Instructions" testid="instructions"><Markdown text={a.instructions} /></Sec>
+      {attempt.support === "instructions" && hooks.length > 0 && (
+        <Sec title="Required IDs & classes (used by the tests)" testid="required-hooks">
+          <div className="flex flex-wrap gap-1">{hooks.map((h) => <code key={h} className="mono text-[11.5px] px-1.5 py-0.5 rounded bg-accent">{h}</code>)}</div>
+        </Sec>
+      )}
       <Sec title={`Requirements ${s ? `· ${Object.values(s.reqStatus).filter((x) => x === "passed").length}/${a.requirements.length}` : ""}`} testid="requirements-checklist">
         <ul className="space-y-1">
           {a.requirements.map((r) => (
@@ -87,8 +97,9 @@ export default function BriefPanel({ a, attempt, results, shownHints, setShownHi
         <Hints a={a} attempt={attempt} hintsOff={hintsOff} shown={shownHints} setShown={setShownHints} onAIHint={onAIHint} onReveal={onReveal} />
       </Sec>
       <Sec title="Completion" testid="completion-section">
-        {attempt.status === "completed" ? <p className="st-passed flex items-center gap-1.5" data-testid="completed-badge"><CheckCircle2 size={14} />Completed</p> : (
+        {attempt.status === "completed" ? <Bubble mood="party" testid="completed-badge"><span className="st-passed font-semibold flex items-center gap-1.5"><CheckCircle2 size={14} />Completed!</span>{L.pass}</Bubble> : (
           <>
+            {s && <div className="mb-2"><Bubble mood={s.failed ? (s.passed ? "idle" : "sad") : "party"} size={38}>{s.failed ? (s.passed ? L.some(s.passed, s.total) : L.none) : L.pass}</Bubble></div>}
             <ul className="text-muted-foreground mb-2 space-y-0.5">{(a.acceptance || []).map((x, i) => <li key={i}>· {x}</li>)}</ul>
             {a.design_mode === "exact" && <label className="flex items-center gap-2 mb-2"><input type="checkbox" checked={designOk} onChange={(e) => setDesignOk(e.target.checked)} data-testid="design-confirm-checkbox" />I compared my result with the reference (Compare view) and it matches reasonably.</label>}
             <button className="tbtn border text-primary" disabled={!s?.mandatoryOk || results.stale || (a.design_mode === "exact" && !designOk)} onClick={onComplete} data-testid="complete-assignment-btn"><CheckCircle2 size={13} />Mark as completed</button>

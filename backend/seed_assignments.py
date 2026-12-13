@@ -734,3 +734,205 @@ password = A(
 )
 
 SEED = [restaurant, gym, scoreboard, water, debug_tickets, greeting, business_card, product_card, pricing, coffee, scoreboard2, blog, password]
+
+# ---------------- Scoreboard v3 / v4 (advanced + professional) ----------------
+SB3_BODY = """    <main class="console">
+        <header class="top">
+            <p class="eyebrow">Courtside · Quarter <span id="quarter-el">1</span></p>
+            <div class="clock-wrap">
+                <p id="clock-el" class="clock">10:00</p>
+                <div class="clock-btns">
+                    <button id="start-btn" aria-label="Start clock">START</button>
+                    <button id="pause-btn" aria-label="Pause clock">PAUSE</button>
+                </div>
+            </div>
+            <p class="poss">Possession: <strong id="possession-el">HOME</strong> <button id="possession-btn" aria-label="Switch possession">⇄</button></p>
+        </header>
+        <section class="teams">
+            <article class="team">
+                <h2>HOME</h2>
+                <p id="home-score" class="score">0</p>
+                <div class="btns"><button id="home-1">+1</button><button id="home-2">+2</button><button id="home-3">+3</button></div>
+                <p class="fouls">Fouls <span id="home-fouls">0</span> <button id="home-foul" aria-label="Home foul">+ foul</button></p>
+            </article>
+            <article class="team">
+                <h2>GUEST</h2>
+                <p id="guest-score" class="score">0</p>
+                <div class="btns"><button id="guest-1">+1</button><button id="guest-2">+2</button><button id="guest-3">+3</button></div>
+                <p class="fouls">Fouls <span id="guest-fouls">0</span> <button id="guest-foul" aria-label="Guest foul">+ foul</button></p>
+            </article>
+        </section>
+        <section class="log">
+            <div class="log-head"><h3>Event history</h3><button id="undo-btn">UNDO</button><button id="new-game">NEW GAME</button></div>
+            <ul id="history-el" aria-live="polite"></ul>
+        </section>
+    </main>"""
+SB3_CSS = """* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; background: #0b1023; color: #e8ecff; font-family: 'Inter', sans-serif; display: flex; justify-content: center; padding: 32px 16px; }
+.console { width: 100%; max-width: 760px; }
+.top { text-align: center; }
+.eyebrow { margin: 0; letter-spacing: 3px; font-size: 12px; color: #8b95c9; text-transform: uppercase; }
+.clock { font-family: monospace; font-size: 64px; margin: 6px 0; color: #ffd166; }
+.clock-btns, .btns { display: flex; justify-content: center; gap: 8px; }
+.poss { color: #8b95c9; }
+.teams { display: flex; gap: 20px; margin: 24px 0; }
+.team { flex: 1; background: #141b3a; border: 1px solid #27305e; border-radius: 14px; padding: 20px; text-align: center; }
+h2 { margin: 0; letter-spacing: 3px; }
+.score { font-family: monospace; font-size: 72px; margin: 8px 0 14px; color: #ff5d73; background: #05070f; border-radius: 10px; }
+button { background: transparent; color: #c8d0ff; border: 2px solid #3a4590; border-radius: 8px; padding: 8px 12px; font-weight: 700; cursor: pointer; }
+button:hover, button:focus-visible { border-color: #ffd166; color: #ffd166; outline: none; }
+.fouls { color: #8b95c9; margin: 14px 0 0; }
+.log { background: #141b3a; border: 1px solid #27305e; border-radius: 14px; padding: 16px 20px; }
+.log-head { display: flex; align-items: center; gap: 8px; }
+.log-head h3 { margin: 0; flex: 1; font-size: 15px; }
+#history-el { list-style: none; padding: 0; margin: 10px 0 0; max-height: 180px; overflow: auto; font-family: monospace; color: #8b95c9; }
+#history-el li { padding: 4px 0; border-bottom: 1px dashed #27305e; }
+@media (max-width: 600px) { .teams { flex-direction: column; } .clock { font-size: 48px; } }
+"""
+SB3_JS = """const STORAGE_KEY = "fx-scoreboard"
+const $ = (id) => document.getElementById(id)
+const defaults = () => ({ home: 0, guest: 0, homeFouls: 0, guestFouls: 0, possession: "HOME", seconds: 600, history: [] })
+const state = JSON.parse(localStorage.getItem(STORAGE_KEY)) || defaults()
+let timer = null
+
+function pad(n) { return String(n).padStart(2, "0") }
+function formatClock(s) { return pad(Math.floor(s / 60)) + ":" + pad(s % 60) }
+
+function render() {
+    $("home-score").textContent = state.home
+    $("guest-score").textContent = state.guest
+    $("home-fouls").textContent = state.homeFouls
+    $("guest-fouls").textContent = state.guestFouls
+    $("possession-el").textContent = state.possession
+    $("clock-el").textContent = formatClock(state.seconds)
+    const list = $("history-el")
+    list.textContent = ""
+    for (const e of [...state.history].reverse()) {
+        const li = document.createElement("li")
+        li.textContent = e.team.toUpperCase() + " +" + e.points
+        list.append(li)
+    }
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state))
+}
+
+function score(team, points) { state[team] += points; state.history.push({ team, points }); render() }
+function foul(team) { state[team + "Fouls"] += 1; render() }
+function undo() { const last = state.history.pop(); if (last) state[last.team] -= last.points; render() }
+function togglePossession() { state.possession = state.possession === "HOME" ? "GUEST" : "HOME"; render() }
+function pause() { clearInterval(timer); timer = null }
+function start() {
+    if (timer) return
+    timer = setInterval(() => {
+        if (state.seconds > 0) { state.seconds -= 1; render() } else pause()
+    }, 1000)
+}
+function newGame() { pause(); Object.assign(state, defaults()); render() }
+
+for (const team of ["home", "guest"]) {
+    for (const p of [1, 2, 3]) $(team + "-" + p).addEventListener("click", () => score(team, p))
+    $(team + "-foul").addEventListener("click", () => foul(team))
+}
+$("undo-btn").addEventListener("click", undo)
+$("possession-btn").addEventListener("click", togglePossession)
+$("start-btn").addEventListener("click", start)
+$("pause-btn").addEventListener("click", pause)
+$("new-game").addEventListener("click", newGame)
+render()
+"""
+ADV = BASE_JS + BASE_WEB + [J(n) for n in ["if", "else", "Comparison operators", "Strict equality", "Creating arrays", "push()", "pop()", "Creating objects", "Object properties", "Dot notation", "Bracket notation", "Arrow functions", "Parameters", "Arguments", "Return values", "for...of", "addEventListener()", "createElement()", "append()", "setInterval()", "clearInterval()", "localStorage", "JSON.stringify() and JSON.parse()", "Template literals", "Math.floor()", "Ternary operators", "Logical OR", "Spread syntax", "String methods"]]
+HOOKS = "`#home-score #guest-score #home-1 #home-2 #home-3 #guest-1 #guest-2 #guest-3 #home-foul #guest-foul #home-fouls #guest-fouls #possession-el #possession-btn #clock-el #start-btn #pause-btn #undo-btn #history-el #new-game`"
+SB3_TESTS = [
+    T("t1", "Scores add up per team", "r1", [click("#home-3"), click("#home-2"), click("#guest-1"), num("#home-score", 5), num("#guest-score", 1)]),
+    T("t2", "Fouls count per team", "r2", [click("#home-foul"), click("#home-foul"), click("#guest-foul"), num("#home-fouls", 2), num("#guest-fouls", 1)]),
+    T("t3", "Possession toggles HOME ⇄ GUEST", "r2", [{"op": "text", "sel": "#possession-el", "equals": "HOME"}, click("#possession-btn"), {"op": "text", "sel": "#possession-el", "equals": "GUEST"}, click("#possession-btn"), {"op": "text", "sel": "#possession-el", "equals": "HOME"}]),
+    T("t4", "History lists every score event", "r3", [click("#home-2"), click("#guest-3"), {"op": "exists", "sel": "#history-el li", "count": 2}, {"op": "text", "sel": "#history-el", "contains": "GUEST +3"}]),
+    T("t5", "Undo reverts the last score event", "r3", [click("#home-2"), click("#home-3"), click("#undo-btn"), num("#home-score", 2), {"op": "exists", "sel": "#history-el li", "count": 1}], fn="undo()"),
+    T("t6", "Undo on an empty history is safe", "r3", [click("#undo-btn"), num("#home-score", 0), {"op": "noErrors"}], hidden=True),
+    T("t7", "Clock starts at 10:00 and counts down", "r4", [{"op": "text", "sel": "#clock-el", "equals": "10:00"}, click("#start-btn"), {"op": "wait", "ms": 1150}, {"op": "text", "sel": "#clock-el", "equals": "09:59"}]),
+    T("t8", "Pause stops the clock", "r4", [click("#start-btn"), {"op": "wait", "ms": 1150}, click("#pause-btn"), {"op": "wait", "ms": 1200}, {"op": "text", "sel": "#clock-el", "equals": "09:59"}]),
+    T("t9", "State is saved to localStorage", "r5", [click("#home-3"), {"op": "storage", "contains": "3"}]),
+    T("t10", "NEW GAME resets everything", "r5", [click("#home-3"), click("#guest-foul"), click("#new-game"), num("#home-score", 0), num("#guest-fouls", 0), {"op": "exists", "sel": "#history-el li", "count": 0}]),
+]
+scoreboard3 = A(
+    id="js-scoreboard-l4-console", title="Scoreboard v3: Game Console", technology="combined", module="Browser functionality", topic="setInterval()", difficulty=4, duration=120, series="basketball",
+    type="build-from-scratch", description="Build a full basketball game console: game clock, fouls, possession, undo, event history and saving to localStorage.",
+    objective="Plan state as an object, render it from one function, use timers and persist with localStorage.",
+    required_concepts=[J(n) for n in ["setInterval()", "clearInterval()", "localStorage", "Creating objects", "push()", "pop()", "addEventListener()"]], allowed_concepts=ADV,
+    prerequisites=[J("setInterval()"), J("localStorage"), J("Creating objects")],
+    instructions="You only get linked, empty files. Recreate the console from the reference and make it work.\n\n- Points +1/+2/+3 per team, fouls per team, possession toggle\n- Every score event is added to a history list (newest first, e.g. `HOME +2`)\n- UNDO reverts the last score event; safe when history is empty\n- Clock starts at `10:00`, START counts down every second, PAUSE stops it\n- Save the whole state in localStorage after every change; NEW GAME resets everything\n\nRequired IDs (the tests use them): " + HOOKS,
+    requirements=[{"id": "r1", "text": "Scores per team"}, {"id": "r2", "text": "Fouls and possession"}, {"id": "r3", "text": "Event history with undo"}, {"id": "r4", "text": "Game clock with start and pause"}, {"id": "r5", "text": "Persistence and new game"}],
+    starter_files={"index.html": page("Game Console", "    <!-- Build the game console here -->"), "index.css": "", "index.js": ""},
+    solution_files={"index.html": page("Game Console", SB3_BODY), "index.css": SB3_CSS, "index.js": SB3_JS},
+    tests=SB3_TESTS,
+    hints=["Keep ALL game data in one object and write one render() that shows it.", "index.js: score(team, points), undo(), start()/pause() and render() are the heart.",
+           "setInterval returns an id you must keep to clearInterval later. history.pop() returns the last event so you can subtract its points.", "score(team, p): state[team] += p; state.history.push({team, p}); render()\nundo(): last = history.pop(); if last → subtract; render()"],
+    acceptance=["All automated tests pass", "Layout resembles the reference on desktop and stacks on mobile"],
+    design={"palette": ["#0b1023", "#141b3a", "#27305e", "#ff5d73", "#ffd166", "#8b95c9"], "fonts": "Inter + monospace digits", "spacing": "max-width 760px, 20px gaps, 14px radius",
+            "components": "Clock header, two team cards, history log", "interactions": "Buttons turn yellow on hover/focus; teams stack below 600px"},
+)
+
+SB4_JS = SB3_JS.replace("render()\n\"\"\"", "") + """
+const KEYS = { q: ["home", 1], w: ["home", 2], e: ["home", 3], i: ["guest", 1], o: ["guest", 2], p: ["guest", 3] }
+document.addEventListener("keydown", (event) => {
+    if (event.target.tagName === "INPUT") return
+    const key = event.key.toLowerCase()
+    if (KEYS[key]) score(...KEYS[key])
+    else if (key === "u") undo()
+    else if (key === " ") { event.preventDefault(); timer ? pause() : start() }
+})
+$("apply-minutes").addEventListener("click", () => {
+    const minutes = Number($("minutes-input").value)
+    if (!Number.isInteger(minutes) || minutes < 1 || minutes > 20) {
+        $("config-error").textContent = "Enter whole minutes between 1 and 20"
+        return
+    }
+    $("config-error").textContent = ""
+    pause()
+    state.seconds = minutes * 60
+    render()
+})
+"""
+SB4_BODY = SB3_BODY.replace("""        <section class="log">""", """        <section class="config">
+            <label for="minutes-input">Quarter length (minutes)</label>
+            <input id="minutes-input" type="number" min="1" max="20" value="10">
+            <button id="apply-minutes">APPLY</button>
+            <p id="config-error" role="alert"></p>
+        </section>
+        <section class="log">""")
+SB4_CSS = SB3_CSS + ".config { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; color: #8b95c9; flex-wrap: wrap; }\n.config input { width: 70px; padding: 8px; background: #05070f; color: #e8ecff; border: 2px solid #3a4590; border-radius: 8px; }\n#config-error { color: #ff5d73; margin: 0; }\n"
+scoreboard4 = A(
+    id="js-scoreboard-l5-pro", title="Courtside Pro: Configurable Scoreboard", technology="combined", module="Professional JavaScript", topic="Application state", difficulty=5, duration=180, series="basketball",
+    type="build-from-scratch", design_mode="creative",
+    description="Client brief from Courtside Club: a professional, keyboard-driven scoreboard console with configurable rules, accessibility and persistence.",
+    objective="Design maintainable state + rendering, keyboard shortcuts, input validation and accessible feedback from scratch.",
+    required_concepts=[J(n) for n in ["Application state", "Keyboard events", "Input validation", "localStorage", "setInterval()", "addEventListener()"]], allowed_concepts=ADV + [J(n) for n in ["Keyboard events", "Input validation", "Application state", "Event objects", "Number()", "Edge cases", "Accessibility"]],
+    prerequisites=[J("Keyboard events"), J("Application state")],
+    instructions="""**Brief — Courtside Club (product owner)**
+
+> "Our table officials run games from a laptop. They need to score without touching the mouse, change the quarter length per competition and never lose the score when the browser reloads."
+
+**User stories**
+- As an official I press `Q`/`W`/`E` for HOME +1/+2/+3 and `I`/`O`/`P` for GUEST, `U` to undo and `Space` to start/pause the clock.
+- As an official I set the quarter length (1–20 whole minutes) in `#minutes-input` and press `#apply-minutes`; invalid values show a message in `#config-error` and change nothing.
+- Everything from Scoreboard v3 (fouls, possession, history, undo, persistence, NEW GAME).
+
+**Non-functional:** responsive down to 375px, visible focus states, history announced to screen readers (`aria-live`), state in one object rendered by one function.
+
+Required IDs: """ + HOOKS + " `#minutes-input #apply-minutes #config-error`",
+    requirements=[{"id": "r1", "text": "Keyboard shortcuts for scoring, undo and clock"}, {"id": "r2", "text": "Configurable quarter length with validation"}, {"id": "r3", "text": "All v3 game features"}, {"id": "r4", "text": "Accessibility: live history, labelled input"}],
+    starter_files={"index.html": "", "index.css": "", "index.js": ""},
+    solution_files={"index.html": page("Courtside Pro", SB4_BODY), "index.css": SB4_CSS, "index.js": SB4_JS + "render()\n"},
+    tests=[T("t1", "Q W E add 1+2+3 to HOME", "r1", [{"op": "key", "key": "q"}, {"op": "key", "key": "w"}, {"op": "key", "key": "e"}, num("#home-score", 6)]),
+           T("t2", "P adds 3 to GUEST, U undoes it", "r1", [{"op": "key", "key": "p"}, num("#guest-score", 3), {"op": "key", "key": "u"}, num("#guest-score", 0)]),
+           T("t3", "Space starts the clock", "r1", [{"op": "key", "key": " "}, {"op": "wait", "ms": 1150}, {"op": "text", "sel": "#clock-el", "equals": "09:59"}]),
+           T("t4", "Apply 5 minutes sets clock to 05:00", "r2", [{"op": "input", "sel": "#minutes-input", "value": "5"}, click("#apply-minutes"), {"op": "text", "sel": "#clock-el", "equals": "05:00"}]),
+           T("t5", "Invalid minutes show an error and keep the clock", "r2", [{"op": "input", "sel": "#minutes-input", "value": "0"}, click("#apply-minutes"), {"op": "text", "sel": "#config-error", "notEmpty": True}, {"op": "text", "sel": "#clock-el", "equals": "10:00"}]),
+           T("t6", "Clicks, fouls, possession and history still work", "r3", [click("#home-2"), click("#guest-foul"), click("#possession-btn"), num("#home-score", 2), num("#guest-fouls", 1), {"op": "text", "sel": "#possession-el", "equals": "GUEST"}, {"op": "exists", "sel": "#history-el li", "count": 1}]),
+           T("t7", "State persists in localStorage", "r3", [click("#guest-3"), {"op": "storage", "contains": "3"}]),
+           T("t8", "History is aria-live, input has a label", "r4", [{"op": "attr", "sel": "#history-el", "name": "aria-live", "notStartsWith": "off"}, {"op": "exists", "sel": "label[for='minutes-input']"}], file="index.html")],
+    hints=["Separate state, rendering and input handling – keyboard and buttons should call the same functions.", "One keydown listener on document; a lookup object maps keys to actions.",
+           "event.key gives the pressed key. Number(value) + Number.isInteger validates whole numbers.", "keys = { q: ['home', 1], ... }\non keydown: if keys[key] → score(...keys[key])"],
+    acceptance=["All automated tests pass", "Works at 375px wide", "Focus states visible"],
+    design={"palette": ["#0b1023", "#141b3a", "#ff5d73", "#ffd166"], "fonts": "your choice", "components": "Clock, two teams, config row, history", "interactions": "Keyboard-first; focus visible"},
+)
+SEED += [scoreboard3, scoreboard4]

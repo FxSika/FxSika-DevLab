@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { Bubble } from "@/components/Mascot";
 import { toast } from "sonner";
 import { Sparkles, Loader2, CheckCircle2, XCircle, Play } from "lucide-react";
 import { api, errMsg, runJob } from "@/lib/api";
@@ -43,8 +44,9 @@ const CHECKS = [["tests_valid", "Test definitions are valid"], ["renders", "Refe
 export default function Generate() {
   const nav = useNavigate();
   const { catalog, enabled, nameOf } = useSettings();
+  const [params] = useSearchParams();
   const [base, setBase] = useState([]);
-  const [p, setP] = useState({ technology: "js", concepts: [], difficulty: 1, assignment_type: "complete-missing-code", category: "", duration: 30, starter_amount: "auto", guidance: "auto", visual: true, design_mode: "exact", max_concepts: 6, free_text: "", base_assignment_id: "", allow_stretch: false });
+  const [p, setP] = useState({ technology: "js", concepts: params.get("concept") ? [params.get("concept")] : [], difficulty: 1, assignment_type: "complete-missing-code", category: "", duration: 30, starter_amount: "auto", guidance: "auto", visual: true, design_mode: "exact", max_concepts: 6, free_text: "", base_assignment_id: "", allow_stretch: false });
   const [log, setLog] = useState([]);
   const [busy, setBusy] = useState(false);
   const [report, setReport] = useState(null);
@@ -80,10 +82,10 @@ export default function Generate() {
 
   return (
     <div className="h-full flex flex-col" data-testid="generate-page">
-      <header className="px-6 pt-5 pb-3 border-b"><h1 className="text-lg font-semibold">Generate</h1>
+      <header className="px-4 sm:px-6 pt-5 pb-3 border-b"><h1 className="font-display text-2xl">Generate</h1>
         <p className="text-muted-foreground text-[12px] mt-1">New assignments are validated in the browser sandbox before publishing: the reference must pass its tests, starter and broken versions must fail, and only your enabled concepts may be used.</p></header>
-      <div className="flex-1 min-h-0 grid grid-cols-[minmax(380px,520px)_1fr]">
-        <div className="overflow-auto p-5 border-r space-y-3 text-[12.5px]">
+      <div className="flex-1 min-h-0 overflow-auto lg:overflow-hidden grid grid-cols-1 lg:grid-cols-[minmax(380px,520px)_1fr]">
+        <div className="lg:overflow-auto p-4 sm:p-5 lg:border-r space-y-3 text-[12.5px]">
           <div className="grid grid-cols-2 gap-3">
             <label>Technology<select className={INP} value={p.technology} onChange={(e) => setP({ ...p, technology: e.target.value, concepts: [] })} data-testid="gen-technology">{Object.entries(TECH).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
             <label>Difficulty<select className={INP} value={p.difficulty} onChange={set("difficulty")} data-testid="gen-difficulty">{[1, 2, 3, 4, 5].map((d) => <option key={d} value={d}>Level {d}</option>)}</select></label>
@@ -110,8 +112,9 @@ export default function Generate() {
           <label className="block">Free-text request<textarea rows={4} className={`${INP} h-auto py-1.5`} value={p.free_text} onChange={set("free_text")} placeholder="Generate a modern restaurant ordering application that I can build using only HTML, CSS, variables, regular functions, onclick and basic DOM manipulation…" data-testid="gen-free-text" /></label>
           <button className="tbtn border text-primary h-8 px-3" onClick={run} disabled={busy} data-testid="gen-submit-btn">{busy ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}Generate & validate</button>
         </div>
-        <div className="overflow-auto p-5 text-[12.5px]" data-testid="gen-output">
-          {!log.length && <p className="text-muted-foreground">Progress and validation results appear here. Each generation uses 1–3 AI requests.</p>}
+        <div className="lg:overflow-auto p-4 sm:p-5 text-[12.5px] border-t lg:border-t-0" data-testid="gen-output">
+          {!log.length && <Bubble mood="idle">Tell me what you want to practise – I will build it, test it and only publish it once it is verified. (1–3 AI requests)</Bubble>}
+          {busy && <div className="mb-3"><Bubble mood="thinking">Working on it… building, then checking the solution in the sandbox.</Bubble></div>}
           <div className="mono text-[12px] space-y-1" data-testid="gen-log">{log.map((l, i) => <div key={i} className={l.tone}><span className="text-muted-foreground mr-2">{l.t}</span>{l.text}</div>)}</div>
           {report && (
             <div className="mt-4 border rounded p-3 space-y-1" data-testid="gen-report">

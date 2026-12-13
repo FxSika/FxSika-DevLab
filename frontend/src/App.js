@@ -8,6 +8,7 @@ import Workspace from "@/pages/Workspace";
 import Generate from "@/pages/Generate";
 import Attempts from "@/pages/Attempts";
 import Settings from "@/pages/Settings";
+import Progress from "@/pages/Progress";
 
 function Home() {
   const last = localStorage.getItem("fx:lastAttempt");
@@ -26,6 +27,7 @@ export default function App() {
             <Route path="/workspace/:attemptId" element={<Workspace />} />
             <Route path="/generate" element={<Generate />} />
             <Route path="/attempts" element={<Attempts />} />
+            <Route path="/progress" element={<Progress />} />
             <Route path="/settings" element={<Settings />} />
           </Route>
         </Routes>
