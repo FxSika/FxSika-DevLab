@@ -89,12 +89,13 @@ export default function Workspace() {
   const savedVer = useRef(0);
   const doSave = useCallback(() => {
     const id = attemptId;
+    const ver = editVer.current;
+    const snapshot = { files: filesRef.current, assets: assetsRef.current };
     saveChain.current = saveChain.current.then(async () => {
-      const ver = editVer.current;
       if (ver === savedVer.current) return;
       setSave("saving");
       try {
-        await api.put(`/attempts/${id}`, { files: filesRef.current, assets: assetsRef.current });
+        await api.put(`/attempts/${id}`, snapshot);
         savedVer.current = ver;
         setSave(ver === editVer.current ? "saved" : "dirty");
       } catch (e) { setSave("error"); toast.error("Save failed: " + errMsg(e)); }

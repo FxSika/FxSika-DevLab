@@ -34,6 +34,14 @@ Private, single-user AI-powered coding practice IDE that complements the Scrimba
 - Generator: form plus free text. Generated assignments are validated in the browser before publishing: test definitions, reference passes, starter fails, broken version fails, allowed concepts, assets present. Failed drafts are repaired automatically (up to 2 times), then published to the library.
 - Knowledge settings: 3 statuses per concept, set per concept or per module, plus custom topics. Editor, AI and language preferences. JSON backup.
 
+## Iteration 2 (2026-12-13)
+- Mobile: bottom navigation bar; the Workspace becomes a tabbed layout (Brief / Files / Code / Preview / Tests & AI); Generate, Settings and Attempts pages stack and scroll.
+- Look and feel: Sika the fox mascot (moods: idle, happy, thinking, sad, party) with speech bubbles in English or Dutch, a display font, colours per technology and per level, and card-based Challenges grouped by level.
+- Support levels per attempt: Guided (starter files with TODOs), Starter code (comments removed), Instructions only (empty linked files, required IDs listed, hints off).
+- New Level 4 assignment Scoreboard v3: Game Console (clock, fouls, possession, undo, history, localStorage) and Level 5 Courtside Pro (keyboard shortcuts, configurable quarter length with validation, aria-live). New test step types: key and storage.
+- Progress page: streak, 4-week heatmap, needs-repetition list, practised concepts, enabled concepts not practised yet (/api/progress; db.activity is updated on save and on completion).
+- Fixes: localStorage shim in the reference page, saves keep a snapshot of the files at the moment they are queued, file actions are always visible on mobile.
+
 ## Backlog
 - P0: Expand seeded content toward 40 HTML / 60 CSS / 100 JS / 30 combined assignments, including levels 4–5.
 - P1: Clear an attempt's completed status when its code later fails tests; check completion against saved code; more advanced concept detection in the generator; stricter numeric tolerance; prevent overwriting files when renaming a folder.

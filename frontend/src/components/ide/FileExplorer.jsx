@@ -29,7 +29,7 @@ function Row({ depth, children, active, onClick, actions, testid }) {
     <div onClick={onClick} data-testid={testid} style={{ paddingLeft: 8 + depth * 12 }}
       className={`group flex items-center gap-1.5 h-[24px] pr-1 cursor-pointer text-[12.5px] ${active ? "bg-primary/15 text-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground"}`}>
       {children}
-      <span className="ml-auto hidden group-hover:flex items-center">{actions}</span>
+      <span className="ml-auto flex md:hidden md:group-hover:flex items-center gap-1 md:gap-0">{actions}</span>
     </div>
   );
 }

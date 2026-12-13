@@ -191,7 +191,11 @@ def bundle_reference(files, entry="index.html"):
     html = re.sub(r'<link[^>]*href="([^"]+\.css)"[^>]*>', css_repl, html)
     html = re.sub(r'<script[^>]*src="([^"]+\.js)"[^>]*>\s*</script>', js_repl, html)
     html = re.sub(r'(src|href)="([^"]+\.svg)"', asset_repl, html)
-    return html
+    shim = ("<script>(function(){function S(){var d={};return{getItem:function(k){return k in d?d[k]:null},setItem:function(k,v){d[k]=String(v)},"
+            "removeItem:function(k){delete d[k]},clear:function(){d={}},key:function(i){return Object.keys(d)[i]||null},get length(){return Object.keys(d).length}}}"
+            "try{window.localStorage.length}catch(e){Object.defineProperty(window,'localStorage',{value:S()});Object.defineProperty(window,'sessionStorage',{value:S()})}})();</script>")
+    m = re.search(r"<head[^>]*>", html, re.I)
+    return html[:m.end()] + shim + html[m.end():] if m else shim + html
 
 
 async def assignment_or_404(aid, full=False):
