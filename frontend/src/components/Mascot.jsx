@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useEffect, useId } from "react";
 
 const INK = "#2a1f3d";
 const Eye = ({ x, up = 0 }) => (
@@ -89,6 +89,27 @@ export function PackCertificate({ name, size = 46, testid = "pack-certificate" }
         <span className="block text-[10px] uppercase tracking-wider font-bold text-amber-400">Pack master</span>
         <span className="block text-[12px] font-semibold">{name}</span>
       </span>
+    </div>
+  );
+}
+
+const COLORS = ["#ff7a8a", "#ffd166", "#7c8cff", "#4ade80", "#ffb054", "#7cc8ff"];
+const PIECES = Array.from({ length: 70 }, (_, i) => ({ left: (i * 37) % 100, delay: ((i * 53) % 100) / 60, dur: 2.4 + ((i * 29) % 100) / 60, color: COLORS[i % COLORS.length], size: 6 + (i % 4) * 2, round: i % 3 === 0, drift: ((i * 17) % 60) - 30 }));
+
+export function Celebration({ name, onClose }) {
+  useEffect(() => { const t = setTimeout(onClose, 9000); const k = (e) => e.key === "Escape" && onClose(); window.addEventListener("keydown", k); return () => { clearTimeout(t); window.removeEventListener("keydown", k); }; }, [onClose]);
+  return (
+    <div className="fixed inset-0 z-[100] grid place-items-center bg-black/50 backdrop-blur-sm fade-in" onClick={onClose} role="dialog" aria-label="Topic pack completed" data-testid="pack-celebration">
+      <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
+        {PIECES.map((p, i) => <span key={i} className="confetti" style={{ left: `${p.left}%`, width: p.size, height: p.round ? p.size : p.size * 1.6, background: p.color, borderRadius: p.round ? "50%" : 2, animationDelay: `${p.delay}s`, animationDuration: `${p.dur}s`, "--drift": `${p.drift}vw` }} />)}
+      </div>
+      <div className="relative text-center px-8 py-7 rounded-2xl border bg-card shadow-2xl max-w-sm mx-4 celebrate-pop" onClick={(e) => e.stopPropagation()}>
+        <div className="flex justify-center -mt-16 mb-2"><span className="cert-medal grid place-items-center rounded-full w-32 h-32"><Mascot mood="party" size={100} bounce /></span></div>
+        <p className="text-[11px] uppercase tracking-[0.2em] font-bold text-amber-400">Pack master</p>
+        <h2 className="font-display text-2xl mt-1">You finished all 5 levels!</h2>
+        <p className="text-muted-foreground text-[13px] mt-2">From guided steps to a professional brief: <b className="text-foreground">{name}</b> is now a certified topic. Sika is proud of you!</p>
+        <button className="mt-5 h-9 px-5 rounded-full bg-primary text-primary-foreground font-semibold hover:scale-105 transition-transform" onClick={onClose} data-testid="celebration-close-btn">Hooray!</button>
+      </div>
     </div>
   );
 }

@@ -14,7 +14,8 @@ import PreviewPane from "@/components/ide/PreviewPane";
 import BottomPanel from "@/components/ide/BottomPanel";
 import BriefPanel from "@/components/ide/BriefPanel";
 import SolutionDialog from "@/components/ide/SolutionDialog";
-import Mascot from "@/components/Mascot";
+import Mascot, { Celebration } from "@/components/Mascot";
+import { conceptOfSeries } from "@/components/Practise";
 import { SUPPORT } from "@/components/StartDialog";
 import { useIsMobile } from "@/lib/useIsMobile";
 
@@ -26,7 +27,8 @@ function useLatest(v) { const r = useRef(v); r.current = v; return r; }
 export default function Workspace() {
   const { attemptId } = useParams();
   const nav = useNavigate();
-  const { settings, update } = useSettings();
+  const { settings, update, nameOf } = useSettings();
+  const [celebrate, setCelebrate] = useState(null);
   const [attempt, setAttempt] = useState(null);
   const [asg, setAsg] = useState(null);
   const [files, setFiles] = useState({});
@@ -150,9 +152,37 @@ export default function Workspace() {
     return [...syntaxCheck(files), ...runtime].filter((p) => { const k = p.message + p.file + p.line; if (seen.has(k)) return false; seen.add(k); return true; });
   }, [files, runtime]);
 
+  const offlineHelp = useCallback((h, r) => {
+    const hintsOff = settings.hints_disabled || attempt?.no_hints;
+    const failing = (r.hash === h && r.tests ? r.tests : []).filter((t) => t.status !== "passed");
+    const lines = ["**You're offline, so Sika is using the built-in step-by-step guidance.** AI feedback returns when you're back online.", ""];
+    if (problems.length) lines.push(`**Fix this first:** ${problems[0].message}${problems[0].file ? ` (${problems[0].file}${problems[0].line ? ` line ${problems[0].line}` : ""})` : ""}`, "");
+    if (!r.tests || r.hash !== h) lines.push("Run the tests (Tests tab) to see which requirement to work on next.");
+    else if (!failing.length) lines.push("All tests pass – review the requirements checklist and mark the assignment complete.");
+    else {
+      lines.push("**Next steps, in order:**");
+      failing.slice(0, 4).forEach((t, i) => {
+        const masked = t.hidden;
+        lines.push(`${i + 1}. ${masked ? "A hidden test checks an extra scenario – try unusual inputs." : t.name}${!masked && t.message ? ` – ${t.message}` : ""}${!masked && t.hint && !hintsOff ? `\n   *Hint:* ${t.hint}` : ""}`);
+      });
+    }
+    const hints = asg?.hints || [];
+    if (!hintsOff && shownHints < Math.min(4, hints.length)) {
+      const n = shownHints + 1;
+      lines.push("", `**Built-in hint ${n}/4** (also added to the Brief):`, hints[n - 1].includes("\n") ? "```\n" + hints[n - 1] + "\n```" : hints[n - 1]);
+      setShownHints(n);
+      api.put(`/attempts/${attemptId}`, { hints_used: Math.max(n, attempt?.hints_used || 0) }).catch(() => {});
+    } else if (hintsOff) lines.push("", "Hints are disabled for this attempt.");
+    return { mode: "offline_guide", code_hash: h, created_at: new Date().toISOString(), offline: true, text: lines.join("\n") };
+  }, [settings.hints_disabled, attempt, problems, asg, shownHints, attemptId]);
+
   const requestAI = useCallback(async (mode, { question, hintLevel, auto } = {}) => {
     const h = hashRef.current;
     const r = resultsRef.current;
+    if (!navigator.onLine) {
+      if (!auto) { setBottomTab("ai"); setAi((s) => ({ items: [offlineHelp(h, r), ...s.items], loading: false, error: null })); }
+      return;
+    }
     setAi((s) => ({ ...s, loading: true, error: null }));
     if (!auto) setBottomTab("ai");
     try {
@@ -162,8 +192,11 @@ export default function Workspace() {
       }, { timeoutMs: 180000 });
       if (auto && h !== hashRef.current) { setAi((s) => ({ ...s, loading: false })); return; }
       setAi((s) => ({ items: [data, ...s.items], loading: false, error: null }));
-    } catch (e) { setAi((s) => ({ ...s, loading: false, error: errMsg(e) })); }
-  }, [attemptId, hashRef, resultsRef, filesRef, problems]);
+    } catch (e) {
+      if (!e.response && !auto) setAi((s) => ({ items: [offlineHelp(h, r), ...s.items], loading: false, error: null }));
+      else setAi((s) => ({ ...s, loading: false, error: errMsg(e) }));
+    }
+  }, [attemptId, hashRef, resultsRef, filesRef, problems, offlineHelp]);
 
   useEffect(() => {
     if (!settings.ai_auto || !results.tests || !edited.current || results.hash !== hash) return;
@@ -233,6 +266,11 @@ export default function Workspace() {
       await api.post(`/attempts/${attemptId}/complete`, { results: { hash: results.hash, tests: results.tests, at: results.at }, design_confirmed: designOk });
       setAttempt((a) => ({ ...a, status: "completed" }));
       toast.success(navigator.onLine ? "Assignment completed" : "Assignment completed – it syncs when you are back online");
+      if (asg.series?.startsWith("pack-")) {
+        const { data: all } = await api.get("/assignments").catch(() => ({ data: [] }));
+        const pack = all.filter((x) => x.series === asg.series);
+        if ([1, 2, 3, 4, 5].every((d) => pack.some((x) => x.difficulty === d && (x.id === asg.id || x.progress === "completed")))) setCelebrate(nameOf(conceptOfSeries(asg.series)));
+      }
     } catch (e) { toast.error(errMsg(e)); }
   };
   const reveal = async () => {
@@ -314,6 +352,7 @@ export default function Workspace() {
           {mTab === "preview" && previewEl}
           {mTab === "tests" && bottomEl}
         </div>
+        {celebrate && <Celebration name={celebrate} onClose={() => setCelebrate(null)} />}
         <SolutionDialog open={!!solution} onOpenChange={(o) => !o && setSolution(null)} solution={solution} files={files} theme={settings.theme}
           onApply={(p, c) => { if (window.confirm(`Replace your ${p} with the solution version?`)) { setFiles((f) => ({ ...f, [p]: c })); toast.success(`Applied ${p}`); } }} />
       </div>
@@ -363,7 +402,8 @@ export default function Workspace() {
           <ResizablePanel ref={rightRef} defaultSize={32} minSize={0} collapsible collapsedSize={0} order={3}>{previewEl}</ResizablePanel>
         </ResizablePanelGroup>
       </div>
-      <SolutionDialog open={!!solution} onOpenChange={(o) => !o && setSolution(null)} solution={solution} files={files} theme={settings.theme}
+      {celebrate && <Celebration name={celebrate} onClose={() => setCelebrate(null)} />}
+        <SolutionDialog open={!!solution} onOpenChange={(o) => !o && setSolution(null)} solution={solution} files={files} theme={settings.theme}
         onApply={(p, c) => { if (window.confirm(`Replace your ${p} with the solution version?`)) { setFiles((f) => ({ ...f, [p]: c })); toast.success(`Applied ${p}`); } }} />
     </div>
   );

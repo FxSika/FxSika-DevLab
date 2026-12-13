@@ -98,6 +98,11 @@
 
 .font-display { font-family: "Bricolage Grotesque", "IBM Plex Sans", sans-serif; letter-spacing: -0.01em; }
 h1.font-display { font-weight: 800; }
+.confetti { position: absolute; top: -20px; animation-name: confetti-fall; animation-timing-function: cubic-bezier(.25,.6,.5,1); animation-iteration-count: 2; animation-fill-mode: both; }
+@keyframes confetti-fall { 0% { transform: translate3d(0, -5vh, 0) rotate(0); opacity: 1; } 100% { transform: translate3d(var(--drift), 105vh, 0) rotate(720deg); opacity: .9; } }
+.celebrate-pop { animation: celebrate-pop .6s cubic-bezier(.34,1.56,.64,1) both; }
+@keyframes celebrate-pop { from { transform: scale(.6) translateY(30px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .confetti { display: none; } .celebrate-pop { animation: none; } }
 .mascot-blink { transform-box: fill-box; transform-origin: center; animation: blink 4.5s infinite; }
 @keyframes blink { 0%, 93%, 100% { transform: scaleY(1); } 95.5% { transform: scaleY(0.1); } }
 .mascot-tail { transform-box: fill-box; transform-origin: 0% 90%; animation: wag 2.6s ease-in-out infinite; }

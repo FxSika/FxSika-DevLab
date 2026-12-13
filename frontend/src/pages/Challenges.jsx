@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Search, Lock, Play, RotateCcw, Sparkles, SlidersHorizontal, Clock, Flame, CheckCircle2, Eye, Brain, Layers, Loader2, XCircle } from "lucide-react";
+import { Search, Lock, Play, RotateCcw, Sparkles, SlidersHorizontal, Clock, Flame, CheckCircle2, Eye, Brain, Layers, Loader2, XCircle, DownloadCloud, CloudCheck } from "lucide-react";
 import { toast } from "sonner";
 import { api, errMsg } from "@/lib/api";
 import { useSettings } from "@/lib/settings";
@@ -8,6 +8,7 @@ import { TECH, LEVELS } from "@/components/common";
 import { Bubble, say, PackCertificate } from "@/components/Mascot";
 import StartDialog from "@/components/StartDialog";
 import { usePractise, usePacks, conceptOfSeries } from "@/components/Practise";
+import { offlinePacks, savePackOffline } from "@/components/Offline";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Checkbox } from "@/components/ui/checkbox";
 
@@ -64,7 +65,25 @@ function Card({ a, locked, missing, last, onStart, onContinue }) {
   );
 }
 
-function PackRow({ pack, onSlot, onOpen }) {
+function OfflineButton({ pack, saved, onSaved }) {
+  const [step, setStep] = useState(null);
+  const ready = pack.slots.every((s) => s.a);
+  const all = ready && pack.slots.every((s) => saved?.[s.level]);
+  const go = async () => {
+    setStep(0);
+    try { onSaved(await savePackOffline(pack.series, pack.slots, setStep)); toast.success("Pack saved – you can practise all levels offline"); }
+    catch (e) { toast.error(errMsg(e)); }
+    finally { setStep(null); }
+  };
+  if (all && step === null) return <span className="text-[11px] st-passed inline-flex items-center gap-1" title="All 5 levels are available offline" data-testid={`pack-offline-saved-${pack.series}`}><CloudCheck size={13} />Offline ready</span>;
+  return (
+    <button className="tbtn border h-7 text-[11.5px]" disabled={!ready || step !== null || !navigator.onLine} onClick={go} title={ready ? "Download all 5 levels to practise without internet" : "Available once all 5 levels are built"} data-testid={`pack-offline-btn-${pack.series}`}>
+      {step !== null ? <Loader2 size={12} className="animate-spin" /> : <DownloadCloud size={12} />}{step !== null ? `Saving ${step}/5…` : "Save offline"}
+    </button>
+  );
+}
+
+function PackRow({ pack, onSlot, onOpen, saved, onSaved }) {
   const done = pack.slots.filter((s) => s.a?.progress === "completed").length;
   return (
     <article className={`rounded-xl border bg-card p-3 sm:p-4 ${done === 5 ? "border-amber-400/50" : ""}`} data-testid={`pack-row-${pack.series}`}>
@@ -73,7 +92,9 @@ function PackRow({ pack, onSlot, onOpen }) {
         <button className="font-display font-semibold hover:text-primary text-left" onClick={onOpen} data-testid={`pack-title-${pack.series}`}>{pack.name}</button>
         {pack.building && <span className="text-[11px] text-primary inline-flex items-center gap-1"><Loader2 size={11} className="animate-spin" />building</span>}
         <span className="text-[11px] text-muted-foreground">{pack.date}</span>
-        <span className="ml-auto text-[12px] text-muted-foreground" data-testid={`pack-progress-${pack.series}`}>{done}/5 completed</span>
+        <span className="ml-auto" />
+        <OfflineButton pack={pack} saved={saved} onSaved={onSaved} />
+        <span className="text-[12px] text-muted-foreground" data-testid={`pack-progress-${pack.series}`}>{done}/5 completed</span>
       </div>
       {done === 5 && <div className="mt-2"><PackCertificate name={pack.name.replace("Topic pack · ", "")} testid={`pack-certificate-${pack.series}`} /></div>}
       <div className="h-1.5 rounded-full bg-muted mt-2 overflow-hidden"><div className="h-full bg-primary transition-[width] duration-500" style={{ width: `${done * 20}%` }} /></div>
@@ -81,7 +102,7 @@ function PackRow({ pack, onSlot, onOpen }) {
         {pack.slots.map(({ level, a, status }) => {
           const icon = a?.progress === "completed" ? <CheckCircle2 size={13} className="st-passed" /> : a?.progress === "in_progress" ? <RotateCcw size={12} className="st-warn" /> : status === "running" ? <Loader2 size={12} className="animate-spin text-primary" /> : status === "failed" ? <XCircle size={12} className="st-failed" /> : a ? <Play size={12} /> : null;
           return (
-            <button key={level} disabled={!a} onClick={() => onSlot(a)} title={a?.title || (status === "running" ? "Building…" : status === "failed" ? "Could not be validated" : "Not built yet")} className={`lvl-${level} rounded-lg border px-2 py-1.5 text-left min-w-0 hover:bg-accent disabled:opacity-50 disabled:hover:bg-transparent transition-colors`} data-testid={`pack-slot-${pack.series}-${level}`}>
+            <button key={level} disabled={!a} onClick={() => onSlot(a, saved?.[level])} title={a?.title || (status === "running" ? "Building…" : status === "failed" ? "Could not be validated" : "Not built yet")} className={`lvl-${level} rounded-lg border px-2 py-1.5 text-left min-w-0 hover:bg-accent disabled:opacity-50 disabled:hover:bg-transparent transition-colors`} data-testid={`pack-slot-${pack.series}-${level}`}>
               <span className="flex items-center gap-1"><span className="lvl-chip rounded-full px-1.5 text-[10px] font-bold">L{level}</span>{icon}</span>
               <span className="hidden sm:block text-[11.5px] truncate mt-1">{a?.title || (status === "running" ? "Building…" : status === "failed" ? "Failed" : "—")}</span>
             </button>
@@ -105,6 +126,7 @@ export default function Challenges() {
   const set = (k) => (e) => setF((s) => ({ ...s, [k]: e?.target ? (e.target.type === "checkbox" ? e.target.checked : e.target.value) : e }));
   const L = say(settings.language);
   const practise = usePractise();
+  const [savedPacks, setSavedPacks] = useState(offlinePacks);
   const { packs: live } = usePacks();
   const packRows = useMemo(() => {
     const m = {};
@@ -193,7 +215,7 @@ export default function Challenges() {
               <span className="text-muted-foreground text-[12px]">One topic, five steps: from Guided level 1 to an instructions-only professional brief.</span>
             </div>
             <div className="grid gap-3 lg:grid-cols-2">
-              {packRows.map((p) => <PackRow key={p.series} pack={p} onSlot={(a) => setPicking(a)} onOpen={() => practise(p.concept)} />)}
+              {packRows.map((p) => <PackRow key={p.series} pack={p} saved={savedPacks[p.series]} onSaved={() => setSavedPacks(offlinePacks())} onSlot={(a, atId) => (atId ? nav(`/workspace/${atId}`) : setPicking(a))} onOpen={() => practise(p.concept)} />)}
             </div>
           </section>
         )}

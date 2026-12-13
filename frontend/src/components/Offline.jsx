@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { CloudOff, RefreshCw, Download } from "lucide-react";
 import { toast } from "sonner";
-import { flushOutbox, pendingCount } from "@/lib/api";
+import { loader } from "@monaco-editor/react";
+import { api, flushOutbox, pendingCount } from "@/lib/api";
+import { recommendedSupport } from "@/components/StartDialog";
 
 let deferred = null;
 const API = `${process.env.REACT_APP_BACKEND_URL}/api`;
@@ -15,6 +17,39 @@ export async function warmCache() {
   const recent = (attempts || []).slice(0, 12);
   await Promise.all(recent.flatMap((a) => [get(`/attempts/${a.id}`), get(`/assignments/${a.assignment_id}`)]));
 }
+const PKEY = "fx:offlinePacks";
+export const offlinePacks = () => { try { return JSON.parse(localStorage.getItem(PKEY) || "{}"); } catch { return {}; } };
+
+// Mount a hidden editor once so Monaco and its language workers are fetched (and cached) while online.
+const warmEditor = () => loader.init().then((m) => new Promise((done) => {
+  const el = Object.assign(document.createElement("div"), { style: "position:fixed;left:-9999px;width:400px;height:200px" });
+  document.body.appendChild(el);
+  const models = [["<p>hi</p>", "html"], ["p{color:red}", "css"], ["let a = 1", "javascript"]].map(([v, l]) => m.editor.createModel(v, l));
+  const ed = m.editor.create(el, { model: models[0] });
+  models.forEach((md, i) => setTimeout(() => ed.setModel(md), i * 1200));
+  setTimeout(() => { ed.dispose(); models.forEach((md) => md.dispose()); el.remove(); done(); }, 5000);
+})).catch(() => {});
+
+// Prepare every level of a pack: one attempt per level, plus its files, brief and reference cached.
+export async function savePackOffline(series, slots, onStep) {
+  if (!navigator.serviceWorker?.controller) throw new Error("Offline support is still starting – reload the app once and try again.");
+  const { data: attempts } = await api.get("/attempts?archived=false");
+  const map = { ...(offlinePacks()[series] || {}) };
+  for (const { level, a } of slots) {
+    if (!a) continue;
+    let at = attempts.find((t) => t.assignment_id === a.id);
+    if (!at) at = (await api.post("/attempts", { assignment_id: a.id, support: recommendedSupport(level) })).data;
+    map[level] = at.id;
+    const urls = [`/attempts/${at.id}`, `/assignments/${a.id}`, `/assignments/${a.id}/reference?page=index.html`];
+    const res = await Promise.all(urls.map((u) => fetch(API + u).then((r) => r.ok).catch(() => false)));
+    if (res.includes(false)) throw new Error(`Level ${level} could not be downloaded – check your connection.`);
+    onStep?.(level);
+  }
+  await Promise.all([get("/attempts"), get("/attempts?archived=false"), get("/assignments"), get("/progress"), get("/settings"), get("/concepts"), warmEditor()]);
+  localStorage.setItem(PKEY, JSON.stringify({ ...offlinePacks(), [series]: map }));
+  return map;
+}
+
 if ("serviceWorker" in navigator) {
   navigator.serviceWorker.addEventListener("controllerchange", () => warmCache());
   setTimeout(warmCache, 8000);

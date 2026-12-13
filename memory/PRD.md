@@ -70,6 +70,12 @@ Private, single-user AI-powered coding practice IDE that complements the Scrimba
 - Offline outbox (lib/api.js, localStorage fx:outbox): PUT /attempts/:id, POST /attempts/:id/complete and PUT /settings are queued when offline (PUTs to the same URL are merged), and queued PUT data is merged into GET responses. flushOutbox uses a separate axios instance without interceptors and runs on the online event, at startup and every 20 s. Ordering: once the queue is non-empty, new saves join the queue as well.
 - UI: the save indicator shows "Saved offline", then "Saved" after sync; OfflineBadge in the activity bar or as a mobile pill; a toast after syncing; errMsg gives a clear offline message. Online-only: AI, generating, new attempts, uploads.
 
+## Iteration 8 (2026-12-13)
+- Offline fallback hints: when offline (or on a network error), requestAI builds a local "Offline guide" item in AI Feedback. It includes the first syntax/runtime problem, the failing tests in order with their messages and test hints (hidden tests masked), and the next built-in hint, which is also unlocked in the Brief (hints_used is saved through the outbox). It respects no_hints and hints_disabled, and auto-review is skipped while offline.
+- Offline pack download: a "Save offline" button on each complete pack row (Challenges). savePackOffline reuses or creates one attempt per level with the recommended support, caches the attempt, assignment and reference, warms the lists, and mounts a hidden Monaco editor so the editor and its workers are cached. The map is stored in localStorage fx:offlinePacks, and slot clicks open the saved attempt directly. The button then shows "Offline ready".
+- Harness: external http(s) resources that fail to load (e.g. Google Fonts while offline) are now a console warning instead of a runtime error, so tests stay correct offline.
+- Mascot celebration: Celebration overlay (confetti, a large party Sika in a gold medallion, "Pack master") appears when completing the last open level of a pack-* series. It closes on click, Esc or after 9 s, and confetti is off with reduced motion.
+
 ## Backlog
 - P0: Expand seeded content toward 40 HTML / 60 CSS / 100 JS / 30 combined assignments, including levels 4–5.
 - P1: Clear an attempt's completed status when its code later fails tests; check completion against saved code; more advanced concept detection in the generator; stricter numeric tolerance; prevent overwriting files when renaming a folder.
