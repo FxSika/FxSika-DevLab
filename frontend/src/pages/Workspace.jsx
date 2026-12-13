@@ -79,20 +79,33 @@ export default function Workspace() {
     })();
   }, [attemptId, nav]);
 
-  const doSave = useCallback(async () => {
-    setSave("saving");
-    try {
-      await api.put(`/attempts/${attemptId}`, { files: filesRef.current, assets: assetsRef.current });
-      setSave("saved");
-    } catch (e) { setSave("error"); toast.error("Save failed: " + errMsg(e)); }
+  const saveChain = useRef(Promise.resolve());
+  const editVer = useRef(0);
+  const savedVer = useRef(0);
+  const doSave = useCallback(() => {
+    const id = attemptId;
+    saveChain.current = saveChain.current.then(async () => {
+      const ver = editVer.current;
+      if (ver === savedVer.current) return;
+      setSave("saving");
+      try {
+        await api.put(`/attempts/${id}`, { files: filesRef.current, assets: assetsRef.current });
+        savedVer.current = ver;
+        setSave(ver === editVer.current ? "saved" : "dirty");
+      } catch (e) { setSave("error"); toast.error("Save failed: " + errMsg(e)); }
+    });
+    return saveChain.current;
   }, [attemptId, filesRef, assetsRef]);
 
   useEffect(() => {
     if (!loaded.current) return;
+    editVer.current += 1;
     setSave("dirty");
     const t = setTimeout(doSave, 1000);
     return () => clearTimeout(t);
   }, [files, assets, doSave]);
+
+  useEffect(() => () => { if (editVer.current !== savedVer.current) doSave(); }, [doSave]);
 
   useEffect(() => {
     const h = (e) => { if (save !== "saved") { e.preventDefault(); e.returnValue = ""; } };

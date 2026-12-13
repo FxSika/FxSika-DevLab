@@ -43,6 +43,7 @@ export function bundle(files, assets, { entry = "index.html", mode = "preview", 
     if (p.endsWith(".js")) js[p] = loopProtect(c);
     if (/\.html?$/.test(p)) pages[p] = c;
   }
+  html = html.replace(/<script\b(?![^>]*\bsrc\s*=)([^>]*)>([\s\S]*?)<\/script>/gi, (m, attrs, code) => `<script${attrs}>${loopProtect(code)}</script>`);
   html = html.replace(/<link\b[^>]*>/gi, (tag) => {
     const href = (tag.match(/href\s*=\s*["']([^"']+)["']/i) || [])[1];
     if (!href || !/stylesheet/i.test(tag)) return tag;

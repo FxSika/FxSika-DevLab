@@ -1,0 +1,41 @@
+# FxSika DevLab — PRD
+
+## Problem statement
+Private, single-user AI-powered coding practice IDE that complements the Scrimba Fullstack Path: practical HTML/CSS/vanilla JS assignments with visual references, a real IDE, a sandboxed live preview, automated tests, AI review and a validated assignment generator. The full brief is in the conversation (sections 1–34).
+
+## User choices
+- No login (the user said it isn't needed because the app is only for them)
+- AI: Claude Opus 5.5 (claude-opus-5-5) via the Emergent LLM key; feedback in English by default, Dutch available in Settings
+
+## Architecture
+- Backend: FastAPI + MongoDB. Collections: assignments, attempts, settings, ai_cache, ai_usage, assets, drafts, jobs. Uploaded assets go to Emergent Object Storage. Long AI calls run as background jobs that the frontend polls (/api/jobs/{id}) because the ingress times out at 60s.
+- concepts.py holds the curriculum catalog with source labels: scrimba-public, your-list, beyond. seed_assignments.py holds 13 seeded assignments with hidden solutions. ai.py holds the review, hint, generate and repair prompts.
+- Frontend: React + Monaco (with Emmet) + react-resizable-panels + JSZip + acorn.
+  - lib/bundler.js turns the virtual file system into an iframe document. It inlines CSS and JS, resolves relative paths and assets, sets a CSP and adds loop protection.
+  - lib/harness.js runs inside the sandbox and handles console capture, errors, a storage shim, a mock fetch (https://mock.devlab/*), navigation between pages and the test step operations.
+  - lib/runner.js runs each test in a fresh hidden sandboxed iframe with a 4s timeout.
+  - Pages: Challenges, Workspace, Generate, Attempts, Settings.
+
+## Implemented (2026-12-13)
+- Workspace IDE:
+  - Files: tabs, file explorer (create, rename and delete files and folders), asset upload, ZIP import and export, single-file download.
+  - Editing: formatting, find and replace, undo and redo, font size, fullscreen.
+  - Panels: resizable, collapsible and maximizable, with the layout saved in localStorage.
+  - Saving: autosave with a save indicator. Saves run one after another, and pending edits are saved when you leave the workspace.
+- Live preview: sandboxed iframe with desktop, tablet and mobile sizes, Run, Refresh and Reset, page switching for multi-page projects, console capture and a Problems tab that also shows syntax errors from acorn.
+- Reference design: a rendered, interactive demo of the solution, with Compare (side by side), enlarge and zoom.
+- Automated tests:
+  - Use a step-based test format that checks DOM, text, numbers, attributes, computed styles, layout, CSS rules, globals, function calls, console output and errors.
+  - Run automatically after typing stops, with a status per requirement. Hidden tests are supported.
+  - Results are tied to the code version they ran against.
+- AI reviewer: review, explain error, explain code, why a test failed, another approach, free questions, and personal hints at levels 1–4. It runs automatically when test results change, results are cached per code version, and outdated feedback is marked. There is a daily request limit.
+- Hints and solution: static hints 1–4. The level 5 solution reveal needs confirmation and opens a diff dialog where you choose whether to apply each file.
+- Completion: needs all mandatory tests to pass, plus a design confirmation for exact-recreation assignments.
+- Generator: form plus free text. Generated assignments are validated in the browser before publishing: test definitions, reference passes, starter fails, broken version fails, allowed concepts, assets present. Failed drafts are repaired automatically (up to 2 times), then published to the library.
+- Knowledge settings: 3 statuses per concept, set per concept or per module, plus custom topics. Editor, AI and language preferences. JSON backup.
+
+## Backlog
+- P0: Expand seeded content toward 40 HTML / 60 CSS / 100 JS / 30 combined assignments, including levels 4–5.
+- P1: Clear an attempt's completed status when its code later fails tests; check completion against saved code; more advanced concept detection in the generator; stricter numeric tolerance; prevent overwriting files when renaming a folder.
+- P1: Optional single-owner login, because the API is public. Security: hide the solution source in the reference page (for example with pre-rendered screenshots), and limit network access from the preview and reference sandboxes.
+- P2: Web Worker runner for pure logic exercises; screenshot similarity; backups that include uploaded assets.
